@@ -595,7 +595,12 @@ export function useCanvasGestures({
       // Skip all canvas touch gestures when dashboard is fullscreen on mobile
       if (dashboardOpenRef.current && window.innerWidth < 768) return;
 
-      // Close context menu on any touch
+      // If touch is inside a context menu or fixed overlay, don't interfere
+      const target = e.target as HTMLElement;
+      const insideMenu = target.closest("[data-context-menu]");
+      if (insideMenu) return;
+
+      // Close context menu on any touch outside it
       setContextMenu(null);
 
       if (e.touches.length === 2) {

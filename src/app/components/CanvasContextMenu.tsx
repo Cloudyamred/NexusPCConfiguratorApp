@@ -188,6 +188,7 @@ export function CanvasContextMenu({ x, y, onClose, onAddNode, onLoadTemplate }: 
 
       {/* Menu */}
       <div
+        data-context-menu
         className="fixed z-50 rounded-xl py-1 min-w-[180px] max-h-[80vh] overflow-y-auto"
         style={{
           left: clampedX,
