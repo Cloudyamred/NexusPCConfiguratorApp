@@ -814,6 +814,7 @@ export const PCNode = memo(function PCNode({
         {/* Header - draggable */}
         <div
           className="flex items-center gap-2 px-3 py-3 rounded-t-xl cursor-grab active:cursor-grabbing"
+          data-node-drag={id}
           style={{
             background: "linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(0,0,0,0.15) 100%)",
             borderBottom: "1px solid var(--nx-border)",

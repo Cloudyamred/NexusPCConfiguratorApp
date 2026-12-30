@@ -95,6 +95,7 @@ export const GroupRenderer = memo(function GroupRenderer({
             {/* Interactive header bar */}
             <div
               className="flex items-center gap-2 px-3 h-[42px] rounded-t-xl select-none"
+              data-group-drag={group.join(",")}
               style={{
                 background: borderColor.replace("0.2", "0.1"),
                 borderBottom: `1px solid ${borderColor}`,

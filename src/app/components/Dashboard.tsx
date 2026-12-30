@@ -757,6 +757,42 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
   const isDashHaloed = tutorialStep === 4;
   const isExportHaloed = tutorialStep === 5;
 
+  // ── Swipe-right-to-close on mobile ──
+  const sidebarRef = useRef<HTMLDivElement>(null);
+  const swipeStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
+
+  useEffect(() => {
+    const el = sidebarRef.current;
+    if (!el || !open) return;
+
+    function onTouchStart(e: TouchEvent) {
+      if (e.touches.length !== 1) return;
+      const touch = e.touches[0];
+      swipeStartRef.current = { x: touch.clientX, y: touch.clientY, time: Date.now() };
+    }
+
+    function onTouchEnd(e: TouchEvent) {
+      if (!swipeStartRef.current || e.changedTouches.length !== 1) return;
+      const touch = e.changedTouches[0];
+      const dx = touch.clientX - swipeStartRef.current.x;
+      const dy = touch.clientY - swipeStartRef.current.y;
+      const dt = Date.now() - swipeStartRef.current.time;
+      swipeStartRef.current = null;
+
+      // Swipe right: dx > 60px, mostly horizontal, within 400ms
+      if (dx > 60 && Math.abs(dy) < Math.abs(dx) * 0.7 && dt < 400) {
+        onToggle();
+      }
+    }
+
+    el.addEventListener("touchstart", onTouchStart, { passive: true });
+    el.addEventListener("touchend", onTouchEnd, { passive: true });
+    return () => {
+      el.removeEventListener("touchstart", onTouchStart);
+      el.removeEventListener("touchend", onTouchEnd);
+    };
+  }, [open, onToggle]);
+
   return (
     <>
       {/* Inject custom scrollbar styles */}
@@ -789,6 +825,7 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
 
       {/* Sidebar — glassmorphic panel */}
       <div
+        ref={sidebarRef}
         data-tutorial="dashboard-panel"
         className={`absolute top-0 right-0 h-full z-20 transition-transform duration-300 ease-in-out flex flex-col backdrop-blur-xl ${
           open ? "translate-x-0" : "translate-x-full"

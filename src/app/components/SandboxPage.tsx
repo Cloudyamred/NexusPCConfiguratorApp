@@ -1101,7 +1101,7 @@ export function SandboxPage() {
       ref={canvasRef}
       data-tutorial="canvas-area"
       className="w-full h-screen relative overflow-hidden cursor-grab active:cursor-grabbing"
-      style={{ background: "var(--nx-canvas)" }}
+      style={{ background: "var(--nx-canvas)", touchAction: "none" }}
       onMouseDown={gestureState.handleCanvasMouseDown}
       onMouseMove={gestureState.handleCanvasMouseMove}
       onMouseUp={gestureState.handleCanvasMouseUp}

@@ -63,7 +63,7 @@ export function isPortOccupied(portNodeId: string, portId: string, edges: EdgeSt
   );
 }
 
-// ── Graph traversal: find all nodes connected to a given node ──
+// ── Graph traversal: find all nodes connected to a given node ��─
 export function findConnectedGroup(startNodeId: string, edges: EdgeState[]): Set<string> {
   const visited = new Set<string>();
   const queue = [startNodeId];
@@ -164,6 +164,13 @@ export function useCanvasGestures({
   const marqueeRef = useRef(false);
   const autoPanMouseRef = useRef({ x: 0, y: 0 });
   const autoPanRafRef = useRef<number | null>(null);
+
+  // ── Touch gesture refs ──
+  const touchModeRef = useRef<"none" | "pan" | "pinch" | "node-drag">("none");
+  const pinchStartDistRef = useRef(0);
+  const pinchStartZoomRef = useRef(1);
+  const pinchMidRef = useRef({ x: 0, y: 0 });
+  const lastTapRef = useRef<{ time: number; x: number; y: number }>({ time: 0, x: 0, y: 0 });
 
   // Stable ref for zoom sound
   const sfxZoomRef = useRef(sfxZoom);
@@ -555,6 +562,222 @@ export function useCanvasGestures({
     setSnapTarget(null);
     setDraggingNodeIds(new Set());
   }, [drawingEdge, sfxDrop, snapTarget, handlePortMouseUp, selectionRect, zoomRef, panOffsetRef, nodesRef, setSelectedIds]);
+
+  // ══════════════════════════════════════════════════════════════════
+  // ── Touch gestures (pan, pinch-zoom, node drag, double-tap) ──
+  // ══════════════════════════════════════════════════════════════════
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+
+    function getTouchDist(t1: Touch, t2: Touch) {
+      const dx = t1.clientX - t2.clientX;
+      const dy = t1.clientY - t2.clientY;
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    function getTouchMid(t1: Touch, t2: Touch) {
+      return { x: (t1.clientX + t2.clientX) / 2, y: (t1.clientY + t2.clientY) / 2 };
+    }
+
+    // ── touchstart ──
+    function onTouchStart(e: TouchEvent) {
+      // Close context menu on any touch
+      setContextMenu(null);
+
+      if (e.touches.length === 2) {
+        // ── Pinch-to-zoom ──
+        touchModeRef.current = "pinch";
+        draggingNodeRef.current = null;
+        panningRef.current = false;
+        setDraggingNodeIds(new Set());
+
+        const dist = getTouchDist(e.touches[0], e.touches[1]);
+        const mid = getTouchMid(e.touches[0], e.touches[1]);
+        pinchStartDistRef.current = dist;
+        pinchStartZoomRef.current = zoomRef.current;
+        pinchMidRef.current = mid;
+        e.preventDefault();
+        return;
+      }
+
+      if (e.touches.length === 1) {
+        const touch = e.touches[0];
+        const target = touch.target as HTMLElement;
+
+        // Check if touching a node header (data-node-drag="nodeId")
+        const headerEl = target.closest<HTMLElement>("[data-node-drag]");
+        if (headerEl) {
+          const nodeId = headerEl.getAttribute("data-node-drag")!;
+          touchModeRef.current = "node-drag";
+          setSelectedIds(new Set());
+          draggingNodeRef.current = nodeId;
+          multiDragRef.current = null;
+          draggingGroupRef.current = null;
+          const currentNodes = nodesRef.current;
+          const node = currentNodes.find((n) => n.id === nodeId);
+          if (node) {
+            dragStartRef.current = { mx: touch.clientX, my: touch.clientY, nx: node.x, ny: node.y };
+            setDraggingNodeIds(new Set([nodeId]));
+          }
+          e.preventDefault();
+          return;
+        }
+
+        // Check if touching a group header (data-group-drag)
+        const groupEl = target.closest<HTMLElement>("[data-group-drag]");
+        if (groupEl) {
+          const ids = groupEl.getAttribute("data-group-drag")!.split(",");
+          touchModeRef.current = "node-drag";
+          const currentNodes = nodesRef.current;
+          const groupNodes = currentNodes
+            .filter((n) => ids.includes(n.id))
+            .map((n) => ({ id: n.id, startX: n.x, startY: n.y }));
+          draggingGroupRef.current = { nodes: groupNodes };
+          draggingNodeRef.current = null;
+          multiDragRef.current = null;
+          dragStartRef.current = { mx: touch.clientX, my: touch.clientY, nx: 0, ny: 0 };
+          setDraggingNodeIds(new Set(ids));
+          e.preventDefault();
+          return;
+        }
+
+        // Otherwise → pan canvas
+        touchModeRef.current = "pan";
+        panningRef.current = true;
+        const currentPan = panOffsetRef.current;
+        panStartRef.current = { x: touch.clientX, y: touch.clientY, ox: currentPan.x, oy: currentPan.y };
+      }
+    }
+
+    // ── touchmove ──
+    function onTouchMove(e: TouchEvent) {
+      if (touchModeRef.current === "pinch" && e.touches.length >= 2) {
+        e.preventDefault();
+        const dist = getTouchDist(e.touches[0], e.touches[1]);
+        const mid = getTouchMid(e.touches[0], e.touches[1]);
+        const scale = dist / pinchStartDistRef.current;
+        const newZoom = Math.min(2, Math.max(0.15, pinchStartZoomRef.current * scale));
+        const currentPan = panOffsetRef.current;
+        const startMid = pinchMidRef.current;
+        const rect = el.getBoundingClientRect();
+        const cx = startMid.x - rect.left;
+        const cy = startMid.y - rect.top;
+
+        setPanOffset({
+          x: cx - ((cx - currentPan.x) * newZoom) / zoomRef.current + (mid.x - startMid.x),
+          y: cy - ((cy - currentPan.y) * newZoom) / zoomRef.current + (mid.y - startMid.y),
+        });
+        setZoom(newZoom);
+        pinchStartDistRef.current = dist;
+        pinchStartZoomRef.current = newZoom;
+        pinchMidRef.current = mid;
+        return;
+      }
+
+      if (e.touches.length !== 1) return;
+      const touch = e.touches[0];
+
+      if (touchModeRef.current === "node-drag") {
+        e.preventDefault();
+        autoPanMouseRef.current = { x: touch.clientX, y: touch.clientY };
+        const currentZoom = zoomRef.current;
+        const dx = (touch.clientX - dragStartRef.current.mx) / currentZoom;
+        const dy = (touch.clientY - dragStartRef.current.my) / currentZoom;
+
+        if (draggingGroupRef.current) {
+          const groupNodes = draggingGroupRef.current.nodes;
+          setNodes((prev) =>
+            prev.map((n) => {
+              const gn = groupNodes.find((g) => g.id === n.id);
+              if (gn) return { ...n, x: gn.startX + dx, y: gn.startY + dy };
+              return n;
+            })
+          );
+        } else if (draggingNodeRef.current) {
+          const nodeId = draggingNodeRef.current;
+          setNodes((prev) =>
+            prev.map((n) =>
+              n.id === nodeId
+                ? { ...n, x: dragStartRef.current.nx + dx, y: dragStartRef.current.ny + dy }
+                : n
+            )
+          );
+        }
+        return;
+      }
+
+      if (touchModeRef.current === "pan" && panningRef.current) {
+        e.preventDefault();
+        const dx = touch.clientX - panStartRef.current.x;
+        const dy = touch.clientY - panStartRef.current.y;
+        setPanOffset({ x: panStartRef.current.ox + dx, y: panStartRef.current.oy + dy });
+      }
+    }
+
+    // ── touchend ──
+    function onTouchEnd(e: TouchEvent) {
+      const wasDragging =
+        touchModeRef.current === "node-drag" &&
+        (draggingNodeRef.current || draggingGroupRef.current);
+
+      if (wasDragging) sfxDrop();
+
+      // Double-tap detection (only on taps, not after real pans)
+      if (e.changedTouches.length === 1 && touchModeRef.current === "pan") {
+        const touch = e.changedTouches[0];
+        const now = Date.now();
+        const last = lastTapRef.current;
+        const timeDiff = now - last.time;
+        const distDiff = Math.sqrt(
+          (touch.clientX - last.x) ** 2 + (touch.clientY - last.y) ** 2
+        );
+        const panDist = Math.sqrt(
+          (touch.clientX - panStartRef.current.x) ** 2 +
+          (touch.clientY - panStartRef.current.y) ** 2
+        );
+
+        if (panDist < 10 && timeDiff < 350 && distDiff < 40) {
+          // Double-tap → open component menu
+          setContextMenu({ x: touch.clientX, y: touch.clientY });
+          lastTapRef.current = { time: 0, x: 0, y: 0 };
+        } else {
+          lastTapRef.current = { time: now, x: touch.clientX, y: touch.clientY };
+        }
+      }
+
+      // If one finger remains after pinch, switch to pan
+      if (e.touches.length === 1 && touchModeRef.current === "pinch") {
+        const remaining = e.touches[0];
+        touchModeRef.current = "pan";
+        panningRef.current = true;
+        const currentPan = panOffsetRef.current;
+        panStartRef.current = { x: remaining.clientX, y: remaining.clientY, ox: currentPan.x, oy: currentPan.y };
+        return;
+      }
+
+      if (e.touches.length === 0) {
+        touchModeRef.current = "none";
+        draggingNodeRef.current = null;
+        draggingGroupRef.current = null;
+        multiDragRef.current = null;
+        panningRef.current = false;
+        setDraggingNodeIds(new Set());
+      }
+    }
+
+    el.addEventListener("touchstart", onTouchStart, { passive: false });
+    el.addEventListener("touchmove", onTouchMove, { passive: false });
+    el.addEventListener("touchend", onTouchEnd, { passive: false });
+    el.addEventListener("touchcancel", onTouchEnd, { passive: false });
+
+    return () => {
+      el.removeEventListener("touchstart", onTouchStart);
+      el.removeEventListener("touchmove", onTouchMove);
+      el.removeEventListener("touchend", onTouchEnd);
+      el.removeEventListener("touchcancel", onTouchEnd);
+    };
+  }, [canvasRef, zoomRef, panOffsetRef, nodesRef, setZoom, setPanOffset, setNodes, setContextMenu, setSelectedIds, sfxDrop]);
 
   return {
     drawingEdge,
