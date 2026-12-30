@@ -21,6 +21,7 @@ import {
   findAllGroups,
 } from "./useCanvasGestures";
 import type { EdgeState } from "./canvasTypes";
+import { useAutoLayout } from "./useAutoLayout";
 
 let nodeIdCounter = 0;
 function genId() {
@@ -311,6 +312,13 @@ export function SandboxPage() {
     });
     setZoom(newZoom);
   }, [dashboardOpen]);
+
+  // ── Tidy auto-layout (BFS tree from motherboard anchors) ──
+  const handleTidyRaw = useAutoLayout(nodesRef, edgesRef, setNodes, pushUndo);
+  const handleTidy = useCallback(() => {
+    handleTidyRaw();
+    setTimeout(fitToView, 50);
+  }, [handleTidyRaw, fitToView]);
 
   // ── Port mouse up (edge creation) — uses ref pattern to break circular dep with gesture hook ──
   const drawingEdgeRef = useRef<any>(null);
@@ -620,6 +628,10 @@ export function SandboxPage() {
           e.preventDefault();
           fitToView();
           break;
+        case "t":
+          e.preventDefault();
+          handleTidy();
+          break;
         case "d":
           e.preventDefault();
           setDashboardOpen((o) => !o);
@@ -653,7 +665,7 @@ export function SandboxPage() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [fitToView, handleUndo, handleRedo, sfxZoom]);
+  }, [fitToView, handleUndo, handleRedo, sfxZoom, handleTidy]);
 
   // ── Export (PDF) ──
   const handleExport = useCallback(() => {
@@ -1127,6 +1139,7 @@ export function SandboxPage() {
         savedBuilds={savedBuilds}
         nodeCount={nodes.length}
         onFitToView={fitToView}
+        onTidy={handleTidy}
         onUndo={handleUndo}
         onRedo={handleRedo}
         onToggleShortcuts={() => setShowShortcuts((s) => !s)}

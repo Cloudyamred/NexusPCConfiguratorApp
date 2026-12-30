@@ -1,7 +1,7 @@
 import { memo } from "react";
 import {
   Maximize2, Keyboard, Undo2, Redo2, Save, FolderOpen,
-  Trash2, X as XIcon, Plus,
+  Trash2, X as XIcon, Plus, LayoutGrid,
 } from "lucide-react";
 
 interface SavedBuild {
@@ -23,6 +23,7 @@ interface CanvasControlsProps {
   savedBuilds: SavedBuild[];
   nodeCount: number;
   onFitToView: () => void;
+  onTidy: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onToggleShortcuts: () => void;
@@ -47,6 +48,7 @@ export const CanvasControls = memo(function CanvasControls({
   savedBuilds,
   nodeCount,
   onFitToView,
+  onTidy,
   onUndo,
   onRedo,
   onToggleShortcuts,
@@ -84,6 +86,17 @@ export const CanvasControls = memo(function CanvasControls({
           title="Fit to View (F)"
         >
           <Maximize2 className="w-3.5 h-3.5" />
+        </button>
+
+        {/* Tidy auto-layout */}
+        <button
+          onClick={onTidy}
+          disabled={nodeCount === 0}
+          className="px-2 py-1.5 transition-colors hover:bg-white/5 disabled:opacity-25 disabled:pointer-events-none"
+          style={{ color: "var(--nx-text-muted)" }}
+          title="Tidy Layout (T)"
+        >
+          <LayoutGrid className="w-3.5 h-3.5" />
         </button>
 
         <div className="w-px h-4" style={{ background: "var(--nx-border)" }} />
@@ -171,6 +184,7 @@ export const CanvasControls = memo(function CanvasControls({
               ["Ctrl+Z", "Undo"],
               ["Ctrl+Shift+Z", "Redo"],
               ["F", "Fit to View"],
+              ["T", "Tidy Layout"],
               ["D", "Toggle Dashboard"],
               ["+ / -", "Zoom In / Out"],
               ["Ctrl+0", "Reset Zoom"],
