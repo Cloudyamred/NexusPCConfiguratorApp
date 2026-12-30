@@ -54,11 +54,11 @@ export function AddPCPopup({ onAddFormFactor, onLoadTemplate }: AddPCPopupProps)
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.9 }}
             transition={{ type: "spring", damping: 20, stiffness: 300 }}
-            className="grid grid-cols-3 sm:flex sm:flex-row gap-2 p-3 rounded-xl border backdrop-blur-sm shadow-2xl w-full sm:w-auto max-w-[calc(100vw-2rem)] sm:max-w-none"
+            className="grid grid-cols-3 sm:flex sm:flex-row gap-2 p-3 rounded-xl border backdrop-blur-xl shadow-2xl w-full sm:w-auto max-w-[calc(100vw-2rem)] sm:max-w-none"
             style={{
-              background: "linear-gradient(180deg, #05404f, #022d38)",
-              borderColor: "var(--nx-border)",
-              boxShadow: "0 8px 30px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)",
+              background: "rgba(3, 55, 68, 0.45)",
+              borderColor: "rgba(255,255,255,0.08)",
+              boxShadow: "0 8px 32px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -1px 0 rgba(0,0,0,0.15)",
             }}
           >
             {cards.map((card, i) => (
@@ -91,14 +91,25 @@ export function AddPCPopup({ onAddFormFactor, onLoadTemplate }: AddPCPopupProps)
         )}
       </AnimatePresence>
 
-      {/* Bottom segmented control — teal | coral split */}
-      <div className="flex rounded-[10px] overflow-hidden shadow-xl" style={{ border: "1px solid var(--nx-border)" }}>
+      {/* Bottom segmented control — teal | coral split with skeuomorphic styling */}
+      <div
+        className="flex rounded-xl overflow-hidden"
+        style={{
+          border: "1px solid var(--nx-border)",
+          boxShadow: "0 4px 16px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06)",
+        }}
+      >
         <button
           onClick={() => togglePopup("addpc")}
           className="flex items-center gap-2 px-5 py-2.5 text-xs font-semibold transition-all"
           style={{
-            background: activePopup === "addpc" ? "var(--nx-accent)" : "var(--nx-panel)",
+            background: activePopup === "addpc"
+              ? "linear-gradient(180deg, #1a9e8f, #0d7a6e)"
+              : "linear-gradient(180deg, #05404f, #022d38)",
             color: activePopup === "addpc" ? "#fff" : "var(--nx-text-secondary)",
+            boxShadow: activePopup === "addpc"
+              ? "inset 0 1px 0 rgba(255,255,255,0.15), inset 0 -1px 0 rgba(0,0,0,0.2)"
+              : "inset 0 1px 0 rgba(255,255,255,0.04), inset 0 -1px 0 rgba(0,0,0,0.15)",
           }}
         >
           <Plus className="w-4 h-4" />
@@ -109,8 +120,13 @@ export function AddPCPopup({ onAddFormFactor, onLoadTemplate }: AddPCPopupProps)
           onClick={() => togglePopup("template")}
           className="flex items-center gap-2 px-5 py-2.5 text-xs font-semibold transition-all"
           style={{
-            background: activePopup === "template" ? "var(--nx-coral)" : "var(--nx-panel)",
+            background: activePopup === "template"
+              ? "linear-gradient(180deg, #e8644a, #c44428)"
+              : "linear-gradient(180deg, #05404f, #022d38)",
             color: activePopup === "template" ? "#fff" : "var(--nx-text-secondary)",
+            boxShadow: activePopup === "template"
+              ? "inset 0 1px 0 rgba(255,255,255,0.2), inset 0 -1px 0 rgba(0,0,0,0.2)"
+              : "inset 0 1px 0 rgba(255,255,255,0.04), inset 0 -1px 0 rgba(0,0,0,0.15)",
           }}
         >
           <LayoutTemplate className="w-4 h-4" />

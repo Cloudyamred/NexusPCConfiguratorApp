@@ -208,22 +208,30 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
 
   return (
     <>
-      {/* Toggle button — coral/orange pill */}
+      {/* Toggle button — coral/orange pill with skeuomorphic styling */}
       <button
         onClick={onToggle}
-        className="absolute top-4 right-4 z-30 rounded-lg p-2.5 transition-all hover:brightness-110 shadow-lg"
-        style={{ background: "var(--nx-coral)" }}
+        className="absolute top-4 right-4 z-30 rounded-xl p-2.5 transition-all hover:brightness-110"
+        style={{
+          background: "linear-gradient(180deg, #e8644a, #c44428)",
+          boxShadow: "0 4px 12px rgba(229,89,56,0.3), inset 0 1px 0 rgba(255,255,255,0.2), inset 0 -1px 0 rgba(0,0,0,0.2)",
+        }}
         title={open ? "Hide Dashboard (D)" : "Show Dashboard (D)"}
       >
         {open ? <ChevronRight className="w-4 h-4 text-white" /> : <ChevronLeft className="w-4 h-4 text-white" />}
       </button>
 
-      {/* Sidebar */}
+      {/* Sidebar — glassmorphic panel */}
       <div
-        className={`absolute top-0 right-0 h-full z-20 transition-transform duration-300 ease-in-out overflow-y-auto ${
+        className={`absolute top-0 right-0 h-full z-20 transition-transform duration-300 ease-in-out overflow-y-auto backdrop-blur-xl ${
           open ? "translate-x-0" : "translate-x-full"
         }`}
-        style={{ width: 300, background: "var(--nx-panel)", borderLeft: "1px solid var(--nx-border)" }}
+        style={{
+          width: 300,
+          background: "rgba(3, 55, 68, 0.4)",
+          borderLeft: "1px solid rgba(255,255,255,0.08)",
+          boxShadow: "-4px 0 24px rgba(0,0,0,0.2)",
+        }}
       >
         <div className="p-4 space-y-6">
           {/* Dashboard heading — vertically centered with the toggle button */}
@@ -340,8 +348,11 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
             </div>
             <button
               onClick={onExport}
-              className="w-full py-2 rounded text-xs font-semibold text-white transition-all hover:brightness-110"
-              style={{ backgroundColor: "var(--nx-coral)" }}
+              className="w-full py-2 rounded-lg text-xs font-semibold text-white transition-all hover:brightness-110"
+              style={{
+                background: "linear-gradient(180deg, #e8644a, #c44428)",
+                boxShadow: "0 3px 10px rgba(229,89,56,0.25), inset 0 1px 0 rgba(255,255,255,0.2), inset 0 -1px 0 rgba(0,0,0,0.2)",
+              }}
             >
               Export Build (.txt)
             </button>

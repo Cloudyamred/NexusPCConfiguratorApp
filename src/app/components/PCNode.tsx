@@ -304,6 +304,7 @@ export const PCNode = memo(function PCNode({
   const { id, category, subType, selectedComponentId } = node;
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [selectedComp, setSelectedComp] = useState<ComponentData | null>(null);
+  const [filterBypassed, setFilterBypassed] = useState(false);
   const nodeRef = useRef<HTMLDivElement>(null);
   const wasDraggingRef = useRef(false);
 
@@ -332,9 +333,10 @@ export const PCNode = memo(function PCNode({
 
   // Apply compatibility filtering based on connected nodes
   const availableComponents = useMemo(() => {
+    if (filterBypassed) return baseComponents;
     if (!connectedSpecs || Object.keys(connectedSpecs).length === 0) return baseComponents;
     return filterByCompatibility(category, baseComponents, connectedSpecs);
-  }, [baseComponents, connectedSpecs, category]);
+  }, [baseComponents, connectedSpecs, category, filterBypassed]);
 
   useEffect(() => {
     if (selectedComponentId) {
@@ -460,14 +462,23 @@ export const PCNode = memo(function PCNode({
           {/* Filter hint badge */}
           {filterHint && (
             <div
-              className="mb-1.5 px-2 py-0.5 rounded text-[9px] truncate"
+              className="mb-1.5 px-2 py-0.5 rounded text-[9px] truncate flex items-center gap-1"
               style={{
-                background: "rgba(0,128,128,0.12)",
-                border: "1px solid rgba(0,128,128,0.2)",
-                color: "var(--nx-accent-bright)",
+                background: filterBypassed ? "rgba(239,68,68,0.12)" : "rgba(0,128,128,0.12)",
+                border: filterBypassed ? "1px solid rgba(239,68,68,0.25)" : "1px solid rgba(0,128,128,0.2)",
+                color: filterBypassed ? "#f87171" : "var(--nx-accent-bright)",
               }}
             >
-              Filtered: {filterHint} ({availableComponents.length})
+              <span className="truncate flex-1">
+                {filterBypassed ? "Filter off" : `Filtered: ${filterHint}`} ({availableComponents.length})
+              </span>
+              <button
+                onClick={(e) => { e.stopPropagation(); setFilterBypassed((b) => !b); }}
+                className="shrink-0 rounded-full p-0.5 transition-colors hover:bg-white/10"
+                title={filterBypassed ? "Re-enable compatibility filter" : "Remove filter (show all)"}
+              >
+                <X className="w-2.5 h-2.5" />
+              </button>
             </div>
           )}
 
