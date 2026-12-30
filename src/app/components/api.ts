@@ -96,3 +96,18 @@ export async function getAllProductImages(): Promise<Record<string, string>> {
   const json = await res.json();
   return json.status === "ok" ? json.data : {};
 }
+
+export async function getRawProductFiles(): Promise<string[]> {
+  const res = await fetch(`${API}/product-images-raw`, { method: "GET", headers });
+  const json = await res.json();
+  return json.status === "ok" ? json.files : [];
+}
+
+export async function renameProductFile(oldName: string, newName: string) {
+  const res = await fetch(`${API}/product-images-rename`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ oldName, newName }),
+  });
+  return res.json();
+}

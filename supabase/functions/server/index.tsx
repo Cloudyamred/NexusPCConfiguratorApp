@@ -197,7 +197,7 @@ app.get("/make-server-6a3a96ed/rules", async (c) => {
   }
 });
 
-// ─────────────────────────────────────────────────────────────
+// ───────────���─────────────────────────────────────────────────
 // GET TEMPLATES
 // ─────────────────────────────────────────────────────────────
 app.get("/make-server-6a3a96ed/templates", async (c) => {
@@ -635,6 +635,61 @@ app.get("/make-server-6a3a96ed/product-images", async (c) => {
   } catch (error) {
     console.log("Product images list error:", error);
     return c.json({ status: "error", message: `Product images list failed: ${error}` }, 500);
+  }
+});
+
+// ── Utility: list raw files in bucket (for debugging) ──
+app.get("/make-server-6a3a96ed/product-images-raw", async (c) => {
+  try {
+    const { data: files, error } = await supabase.storage.from(BUCKET_NAME).list("", { limit: 200 });
+    if (error) return c.json({ status: "error", message: error.message }, 500);
+    const names = (files || []).map((f: any) => f.name);
+    return c.json({ status: "ok", files: names });
+  } catch (error) {
+    return c.json({ status: "error", message: `${error}` }, 500);
+  }
+});
+
+// ── Utility: rename a file in bucket (copy + delete) ──
+app.post("/make-server-6a3a96ed/product-images-rename", async (c) => {
+  try {
+    const { oldName, newName } = await c.req.json();
+    if (!oldName || !newName) {
+      return c.json({ status: "error", message: "Provide oldName and newName" }, 400);
+    }
+
+    // Download old file
+    const { data: fileData, error: dlError } = await supabase.storage
+      .from(BUCKET_NAME)
+      .download(oldName);
+    if (dlError || !fileData) {
+      return c.json({ status: "error", message: `Download '${oldName}' failed: ${dlError?.message}` }, 500);
+    }
+
+    // Determine content type from extension
+    const ext = newName.split(".").pop()?.toLowerCase() || "png";
+    const mimeMap: Record<string, string> = {
+      png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
+      webp: "image/webp", gif: "image/gif", avif: "image/avif",
+    };
+    const contentType = mimeMap[ext] || "image/png";
+
+    // Upload with new name
+    const arrayBuffer = await fileData.arrayBuffer();
+    const { error: upError } = await supabase.storage
+      .from(BUCKET_NAME)
+      .upload(newName, new Uint8Array(arrayBuffer), { contentType, upsert: true });
+    if (upError) {
+      return c.json({ status: "error", message: `Upload '${newName}' failed: ${upError.message}` }, 500);
+    }
+
+    // Delete old file
+    await supabase.storage.from(BUCKET_NAME).remove([oldName]);
+
+    console.log(`Renamed '${oldName}' → '${newName}'`);
+    return c.json({ status: "ok", oldName, newName });
+  } catch (error) {
+    return c.json({ status: "error", message: `Rename failed: ${error}` }, 500);
   }
 });
 
