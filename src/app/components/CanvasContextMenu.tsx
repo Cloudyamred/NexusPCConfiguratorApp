@@ -82,30 +82,62 @@ function SubMenu({
   onToggle,
   onAdd,
   onClose,
+  isMobile,
 }: {
   item: MenuItem;
   isOpen: boolean;
   onToggle: () => void;
   onAdd: (cat: string, sub?: string) => void;
   onClose: () => void;
+  isMobile: boolean;
 }) {
   return (
     <div className="relative">
       <div
-        className={`flex items-center justify-between gap-3 px-3 py-1.5 cursor-pointer rounded text-xs ${
+        className={`flex items-center justify-between gap-3 px-3 py-2.5 md:py-1.5 cursor-pointer rounded text-xs ${
           isOpen ? "bg-[var(--nx-card)]" : "hover:bg-[var(--nx-card)]"
         }`}
         style={{ color: "var(--nx-text-secondary)" }}
-        onMouseEnter={onToggle}
+        onClick={onToggle}
+        onMouseEnter={isMobile ? undefined : onToggle}
       >
         <div className="flex items-center gap-2">
           <span className="text-gray-500" style={{ color: "var(--nx-text-faint)" }}>{item.icon}</span>
           {item.label}
         </div>
-        <span className="text-[10px]" style={{ color: "var(--nx-text-dim)" }}>&#9656;</span>
+        <span
+          className="text-[10px] transition-transform duration-200"
+          style={{
+            color: "var(--nx-text-dim)",
+            transform: isMobile && isOpen ? "rotate(90deg)" : "rotate(0deg)",
+          }}
+        >
+          &#9656;
+        </span>
       </div>
-      {/* Submenu flyout */}
-      {isOpen && (
+
+      {/* Mobile: inline accordion children */}
+      {isMobile && isOpen && (
+        <div className="pl-7 pr-2 pb-1">
+          {item.children?.map((child) => (
+            <button
+              key={child.label}
+              onClick={(e) => {
+                e.stopPropagation();
+                onAdd(child.category, child.subType);
+                onClose();
+              }}
+              className="w-full text-left px-3 py-2.5 text-xs transition-colors rounded active:bg-[rgba(0,128,128,0.25)]"
+              style={{ color: "var(--nx-accent-bright)" }}
+            >
+              {child.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Desktop: flyout submenu */}
+      {!isMobile && isOpen && (
         <div
           className="absolute left-full top-0 z-[60]"
           style={{ paddingLeft: 4 }}
@@ -142,11 +174,12 @@ function SubMenu({
 
 export function CanvasContextMenu({ x, y, onClose, onAddNode, onLoadTemplate }: ContextMenuProps) {
   const [openSubMenu, setOpenSubMenu] = useState<string | null>(null);
+  const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
 
   // Clamp menu position to stay on-screen
   const menuWidth = 180;
-  const clampedX = Math.min(x, window.innerWidth - menuWidth - 170);
-  const clampedY = Math.min(y, window.innerHeight - 400);
+  const clampedX = isMobile ? (window.innerWidth - menuWidth) / 2 : Math.min(x, window.innerWidth - menuWidth - 170);
+  const clampedY = isMobile ? Math.max(20, Math.min(y, window.innerHeight - 500)) : Math.min(y, window.innerHeight - 400);
 
   return (
     <>
@@ -155,15 +188,17 @@ export function CanvasContextMenu({ x, y, onClose, onAddNode, onLoadTemplate }: 
 
       {/* Menu */}
       <div
-        className="fixed z-50 rounded-xl py-1 min-w-[180px]"
+        className="fixed z-50 rounded-xl py-1 min-w-[180px] max-h-[80vh] overflow-y-auto"
         style={{
           left: clampedX,
           top: clampedY,
           background: "linear-gradient(180deg, #05404f, #022d38)",
           border: "1px solid var(--nx-border)",
           boxShadow: "0 8px 30px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06)",
+          touchAction: "pan-y",
+          WebkitOverflowScrolling: "touch",
         }}
-        onMouseLeave={() => setOpenSubMenu(null)}
+        onMouseLeave={isMobile ? undefined : () => setOpenSubMenu(null)}
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Component items with submenus */}
@@ -172,9 +207,10 @@ export function CanvasContextMenu({ x, y, onClose, onAddNode, onLoadTemplate }: 
             key={item.label}
             item={item}
             isOpen={openSubMenu === item.label}
-            onToggle={() => setOpenSubMenu(item.label)}
+            onToggle={() => setOpenSubMenu((prev) => prev === item.label ? null : item.label)}
             onAdd={onAddNode}
             onClose={onClose}
+            isMobile={isMobile}
           />
         ))}
 
