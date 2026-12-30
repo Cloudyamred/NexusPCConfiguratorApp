@@ -363,6 +363,69 @@ export function SandboxPage() {
     return map;
   }, [nodes, edges, components]);
 
+  // ── Port states (derived synchronously from edges + nodes, no setState loop) ──
+  // NOTE: Must be declared BEFORE allMoboGreen which depends on it.
+  const portStates = useMemo(() => {
+    const states: Record<string, Record<string, string>> = {};
+
+    // Initialize all ports with defaults
+    nodes.forEach((node) => {
+      states[node.id] = {};
+      const ports = getNodePorts(node.category, node.subType);
+      ports.forEach((port) => {
+        let portType = port.type;
+        // iGPU override: if this is a motherboard with iGPU CPU, GPU port becomes accessory
+        if (node.category === "motherboard" && port.id === "mobo-gpu" && moboIgpuMap[node.id]) {
+          portType = "accessory";
+        }
+        states[node.id][port.id] = portType === "mandatory" ? "red" : "blue";
+      });
+    });
+
+    // Apply edge-based states
+    edges.forEach((edge) => {
+      if (edge.compatible === true) {
+        if (states[edge.sourceNodeId]) states[edge.sourceNodeId][edge.sourcePortId] = "green";
+        if (states[edge.targetNodeId]) states[edge.targetNodeId][edge.targetPortId] = "green";
+      } else if (edge.compatible === false) {
+        const srcNode = nodes.find((n) => n.id === edge.sourceNodeId);
+        const tgtNode = nodes.find((n) => n.id === edge.targetNodeId);
+        if (srcNode) {
+          const port = getNodePorts(srcNode.category, srcNode.subType).find((p) => p.id === edge.sourcePortId);
+          if (states[edge.sourceNodeId]) {
+            states[edge.sourceNodeId][edge.sourcePortId] = port?.type === "mandatory" ? "red-dash" : "blue-dash";
+          }
+        }
+        if (tgtNode) {
+          const port = getNodePorts(tgtNode.category, tgtNode.subType).find((p) => p.id === edge.targetPortId);
+          if (states[edge.targetNodeId]) {
+            states[edge.targetNodeId][edge.targetPortId] = port?.type === "mandatory" ? "red-dash" : "blue-dash";
+          }
+        }
+      } else {
+        // compatible === null: connected but awaiting calculation
+        const srcNode = nodes.find((n) => n.id === edge.sourceNodeId);
+        const tgtNode = nodes.find((n) => n.id === edge.targetNodeId);
+        if (srcNode) {
+          const port = getNodePorts(srcNode.category, srcNode.subType).find((p) => p.id === edge.sourcePortId);
+          if (states[edge.sourceNodeId] && port?.type === "mandatory") {
+            const hasComp = !!nodeComponentMapRef.current[edge.sourceNodeId] && !!nodeComponentMapRef.current[edge.targetNodeId];
+            states[edge.sourceNodeId][edge.sourcePortId] = hasComp ? "green" : "red-pulse";
+          }
+        }
+        if (tgtNode) {
+          const port = getNodePorts(tgtNode.category, tgtNode.subType).find((p) => p.id === edge.targetPortId);
+          if (states[edge.targetNodeId] && port?.type === "mandatory") {
+            const hasComp = !!nodeComponentMapRef.current[edge.sourceNodeId] && !!nodeComponentMapRef.current[edge.targetNodeId];
+            states[edge.targetNodeId][edge.targetPortId] = hasComp ? "green" : "red-pulse";
+          }
+        }
+      }
+    });
+
+    return states;
+  }, [edges, nodes, moboIgpuMap]);
+
   // ── Tutorial: is every mandatory motherboard port green? ──
   const allMoboGreen = useMemo(() => {
     const moboNode = nodes.find((n) => n.category === "motherboard");
@@ -439,68 +502,6 @@ export function SandboxPage() {
 
     return map;
   }, [showTutorial, tutorialStep, nodes]);
-
-  // ── Port states (derived synchronously from edges + nodes, no setState loop) ──
-  const portStates = useMemo(() => {
-    const states: Record<string, Record<string, string>> = {};
-
-    // Initialize all ports with defaults
-    nodes.forEach((node) => {
-      states[node.id] = {};
-      const ports = getNodePorts(node.category, node.subType);
-      ports.forEach((port) => {
-        let portType = port.type;
-        // iGPU override: if this is a motherboard with iGPU CPU, GPU port becomes accessory
-        if (node.category === "motherboard" && port.id === "mobo-gpu" && moboIgpuMap[node.id]) {
-          portType = "accessory";
-        }
-        states[node.id][port.id] = portType === "mandatory" ? "red" : "blue";
-      });
-    });
-
-    // Apply edge-based states
-    edges.forEach((edge) => {
-      if (edge.compatible === true) {
-        if (states[edge.sourceNodeId]) states[edge.sourceNodeId][edge.sourcePortId] = "green";
-        if (states[edge.targetNodeId]) states[edge.targetNodeId][edge.targetPortId] = "green";
-      } else if (edge.compatible === false) {
-        const srcNode = nodes.find((n) => n.id === edge.sourceNodeId);
-        const tgtNode = nodes.find((n) => n.id === edge.targetNodeId);
-        if (srcNode) {
-          const port = getNodePorts(srcNode.category, srcNode.subType).find((p) => p.id === edge.sourcePortId);
-          if (states[edge.sourceNodeId]) {
-            states[edge.sourceNodeId][edge.sourcePortId] = port?.type === "mandatory" ? "red-dash" : "blue-dash";
-          }
-        }
-        if (tgtNode) {
-          const port = getNodePorts(tgtNode.category, tgtNode.subType).find((p) => p.id === edge.targetPortId);
-          if (states[edge.targetNodeId]) {
-            states[edge.targetNodeId][edge.targetPortId] = port?.type === "mandatory" ? "red-dash" : "blue-dash";
-          }
-        }
-      } else {
-        // compatible === null: connected but awaiting calculation
-        const srcNode = nodes.find((n) => n.id === edge.sourceNodeId);
-        const tgtNode = nodes.find((n) => n.id === edge.targetNodeId);
-        if (srcNode) {
-          const port = getNodePorts(srcNode.category, srcNode.subType).find((p) => p.id === edge.sourcePortId);
-          if (states[edge.sourceNodeId] && port?.type === "mandatory") {
-            const hasComp = !!nodeComponentMapRef.current[edge.sourceNodeId] && !!nodeComponentMapRef.current[edge.targetNodeId];
-            states[edge.sourceNodeId][edge.sourcePortId] = hasComp ? "green" : "red-pulse";
-          }
-        }
-        if (tgtNode) {
-          const port = getNodePorts(tgtNode.category, tgtNode.subType).find((p) => p.id === edge.targetPortId);
-          if (states[edge.targetNodeId] && port?.type === "mandatory") {
-            const hasComp = !!nodeComponentMapRef.current[edge.sourceNodeId] && !!nodeComponentMapRef.current[edge.targetNodeId];
-            states[edge.targetNodeId][edge.targetPortId] = hasComp ? "green" : "red-pulse";
-          }
-        }
-      }
-    });
-
-    return states;
-  }, [edges, nodes, moboIgpuMap]);
 
   // ── Connected groups (for rendering group backgrounds) ──
   const connectedGroups = useMemo(() => findAllGroups(nodes, edges), [nodes, edges]);
