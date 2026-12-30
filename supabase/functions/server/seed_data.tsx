@@ -355,6 +355,56 @@ export const catalogComponents = [
     tags: ["compact", "workstation"]
   },
 
+  // ── Intel ATX Motherboard ──────────────────────────────────
+  {
+    id: "mobo-asus-tuf-z790-atx",
+    category: "motherboard",
+    name: "ASUS TUF Gaming Z790-Plus WiFi",
+    brand: "ASUS",
+    price_usd: 259,
+    specs: {
+      socket: "LGA1700",
+      form_factor: "ATX",
+      chipset: "Z790",
+      ram_slots: 4,
+      max_ram_gb: 128,
+      memory_type: "DDR5",
+      m2_slots: 4,
+      pcie_x16_slots: 2,
+      pcie_gen: 5,
+      usb_ports: 10,
+      has_wifi: true,
+      has_bluetooth: true,
+      audio_codec: "ALC4080"
+    },
+    tags: ["gaming", "daily", "mid-range"]
+  },
+
+  // ── AMD AM5 M-ATX Motherboard ─────────────────────────────
+  {
+    id: "mobo-asus-b650m-matx",
+    category: "motherboard",
+    name: "ASUS TUF Gaming B650M-Plus WiFi",
+    brand: "ASUS",
+    price_usd: 189,
+    specs: {
+      socket: "AM5",
+      form_factor: "M-ATX",
+      chipset: "B650",
+      ram_slots: 4,
+      max_ram_gb: 128,
+      memory_type: "DDR5",
+      m2_slots: 2,
+      pcie_x16_slots: 1,
+      pcie_gen: 4,
+      usb_ports: 7,
+      has_wifi: true,
+      has_bluetooth: true,
+      audio_codec: "ALC4080"
+    },
+    tags: ["gaming", "daily", "mid-range"]
+  },
+
   // ── GPUs ───────────────────────────────────────────────────
   {
     id: "gpu-nvidia-rtx4090",
@@ -1335,8 +1385,8 @@ export const templates = [
     description: "Efficient everyday build for browsing, office work, and light multitasking",
     icon: "coffee",
     components: {
-      cpu: "cpu-amd-r5-7600",
-      motherboard: "mobo-gigabyte-b760m-matx",
+      cpu: "cpu-intel-i5-14600k",
+      motherboard: "mobo-asus-tuf-z790-atx",
       gpu: "gpu-nvidia-rtx4060",
       ram: "ram-kingston-ddr5-16gb",
       storage: "storage-wd-sn770-1tb",

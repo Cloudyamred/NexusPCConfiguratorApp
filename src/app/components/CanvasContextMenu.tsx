@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useState } from "react";
 import {
   Server, Fan, Monitor, Zap, Box, Gamepad2, Coffee, Keyboard, Mouse, Palette, Wifi,
 } from "lucide-react";
@@ -76,35 +76,68 @@ const templateItems = [
   { label: "Daily Use", templateId: "template-daily", icon: <Coffee className="w-3.5 h-3.5" /> },
 ];
 
-function SubMenu({ item, onAdd, onClose }: { item: MenuItem; onAdd: (cat: string, sub?: string) => void; onClose: () => void }) {
+function SubMenu({
+  item,
+  isOpen,
+  onToggle,
+  onAdd,
+  onClose,
+}: {
+  item: MenuItem;
+  isOpen: boolean;
+  onToggle: () => void;
+  onAdd: (cat: string, sub?: string) => void;
+  onClose: () => void;
+}) {
   return (
-    <div className="group relative">
-      <div className="flex items-center justify-between gap-3 px-3 py-1.5 hover:bg-gray-800 cursor-default rounded text-xs text-gray-300">
+    <div className="relative">
+      <div
+        className={`flex items-center justify-between gap-3 px-3 py-1.5 cursor-pointer rounded text-xs text-gray-300 ${
+          isOpen ? "bg-gray-800" : "hover:bg-gray-800"
+        }`}
+        onMouseEnter={onToggle}
+      >
         <div className="flex items-center gap-2">
           <span className="text-gray-500">{item.icon}</span>
           {item.label}
         </div>
-        <span className="text-gray-600 text-[10px]">▸</span>
+        <span className="text-gray-600 text-[10px]">&#9656;</span>
       </div>
-      {/* Submenu */}
-      <div className="hidden group-hover:block absolute left-full top-0 ml-1">
-        <div className="bg-[#1a1a2e] border border-gray-700 rounded-lg shadow-2xl py-1 min-w-[140px]">
-          {item.children?.map((child) => (
-            <button
-              key={child.label}
-              onClick={() => { onAdd(child.category, child.subType); onClose(); }}
-              className="w-full text-left px-3 py-1.5 text-xs text-gray-300 hover:bg-teal-900/40 hover:text-teal-300 transition-colors"
-            >
-              {child.label}
-            </button>
-          ))}
+      {/* Submenu flyout */}
+      {isOpen && (
+        <div
+          className="absolute left-full top-0 z-[60]"
+          style={{ paddingLeft: 4 }}
+        >
+          <div className="bg-[#1a1a2e] border border-gray-700 rounded-lg shadow-2xl py-1 min-w-[160px]">
+            {item.children?.map((child) => (
+              <button
+                key={child.label}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAdd(child.category, child.subType);
+                  onClose();
+                }}
+                className="w-full text-left px-3 py-1.5 text-xs text-gray-300 hover:bg-teal-900/40 hover:text-teal-300 transition-colors"
+              >
+                {child.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
 
 export function CanvasContextMenu({ x, y, onClose, onAddNode, onLoadTemplate }: ContextMenuProps) {
+  const [openSubMenu, setOpenSubMenu] = useState<string | null>(null);
+
+  // Clamp menu position to stay on-screen
+  const menuWidth = 180;
+  const clampedX = Math.min(x, window.innerWidth - menuWidth - 170);
+  const clampedY = Math.min(y, window.innerHeight - 400);
+
   return (
     <>
       {/* Backdrop */}
@@ -113,11 +146,19 @@ export function CanvasContextMenu({ x, y, onClose, onAddNode, onLoadTemplate }: 
       {/* Menu */}
       <div
         className="fixed z-50 bg-[#1a1a2e] border border-gray-700 rounded-lg shadow-2xl py-1 min-w-[180px]"
-        style={{ left: x, top: y }}
+        style={{ left: clampedX, top: clampedY }}
+        onMouseLeave={() => setOpenSubMenu(null)}
       >
-        {/* Component items */}
+        {/* Component items with submenus */}
         {menuItems.map((item) => (
-          <SubMenu key={item.label} item={item} onAdd={onAddNode} onClose={onClose} />
+          <SubMenu
+            key={item.label}
+            item={item}
+            isOpen={openSubMenu === item.label}
+            onToggle={() => setOpenSubMenu(item.label)}
+            onAdd={onAddNode}
+            onClose={onClose}
+          />
         ))}
 
         {/* Divider */}
@@ -133,6 +174,7 @@ export function CanvasContextMenu({ x, y, onClose, onAddNode, onLoadTemplate }: 
           <button
             key={item.label}
             onClick={() => { onAddNode(item.category); onClose(); }}
+            onMouseEnter={() => setOpenSubMenu(null)}
             className="w-full text-left px-3 py-1.5 text-xs text-gray-300 hover:bg-teal-900/40 hover:text-teal-300 transition-colors flex items-center gap-2"
           >
             <span className="text-gray-500 w-3.5" />
@@ -149,6 +191,7 @@ export function CanvasContextMenu({ x, y, onClose, onAddNode, onLoadTemplate }: 
           <button
             key={t.templateId}
             onClick={() => { onLoadTemplate(t.templateId); onClose(); }}
+            onMouseEnter={() => setOpenSubMenu(null)}
             className="w-full text-left px-3 py-1.5 text-xs text-gray-300 hover:bg-teal-900/40 hover:text-teal-300 transition-colors flex items-center gap-2"
           >
             <span className="text-gray-500">{t.icon}</span>
