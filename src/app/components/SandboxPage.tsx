@@ -186,6 +186,10 @@ export function SandboxPage() {
   const panningRef = useRef(false);
   const panStartRef = useRef({ x: 0, y: 0, ox: 0, oy: 0 });
 
+  // Auto-pan: track cursor position for edge-of-screen auto-panning during drag
+  const autoPanMouseRef = useRef({ x: 0, y: 0 });
+  const autoPanRafRef = useRef<number | null>(null);
+
   // Edge drawing state
   const [drawingEdge, setDrawingEdge] = useState<{
     sourceNodeId: string;
@@ -237,6 +241,53 @@ export function SandboxPage() {
 
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
+  // ── Auto-pan when dragging near screen edges ──
+  useEffect(() => {
+    const EDGE_ZONE = 80; // px from screen edge to trigger auto-pan
+    const PAN_SPEED = 12; // px per frame at the very edge
+
+    function autoPanTick() {
+      const isDragging = draggingNodeRef.current || draggingGroupRef.current;
+      if (!isDragging) {
+        autoPanRafRef.current = requestAnimationFrame(autoPanTick);
+        return;
+      }
+
+      const { x: mx, y: my } = autoPanMouseRef.current;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+
+      let dx = 0;
+      let dy = 0;
+
+      if (mx < EDGE_ZONE) dx = PAN_SPEED * ((EDGE_ZONE - mx) / EDGE_ZONE);
+      else if (mx > w - EDGE_ZONE) dx = -PAN_SPEED * ((mx - (w - EDGE_ZONE)) / EDGE_ZONE);
+
+      if (my < EDGE_ZONE) dy = PAN_SPEED * ((EDGE_ZONE - my) / EDGE_ZONE);
+      else if (my > h - EDGE_ZONE) dy = -PAN_SPEED * ((my - (h - EDGE_ZONE)) / EDGE_ZONE);
+
+      if (dx !== 0 || dy !== 0) {
+        // Adjust pan offset
+        panOffsetRef.current = {
+          x: panOffsetRef.current.x + dx,
+          y: panOffsetRef.current.y + dy,
+        };
+        setPanOffset({ ...panOffsetRef.current });
+
+        // Also shift the drag start reference so the node stays under the cursor
+        dragStartRef.current.mx -= dx;
+        dragStartRef.current.my -= dy;
+      }
+
+      autoPanRafRef.current = requestAnimationFrame(autoPanTick);
+    }
+
+    autoPanRafRef.current = requestAnimationFrame(autoPanTick);
+    return () => {
+      if (autoPanRafRef.current) cancelAnimationFrame(autoPanRafRef.current);
+    };
   }, []);
 
   // ── Determine iGPU status for motherboard nodes ──
@@ -376,7 +427,7 @@ export function SandboxPage() {
   // ── Group bounding boxes (shared by rendering + edges) ──
   const groupBounds = useMemo(() => {
     const PAD = 30;
-    const HEADER_H = 32;
+    const HEADER_H = 42;
     return connectedGroups.map((group) => {
       const groupNodes = group.map((id) => nodes.find((n) => n.id === id)).filter(Boolean) as PCNodeState[];
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -887,6 +938,9 @@ export function SandboxPage() {
 
   const handleCanvasMouseMove = useCallback(
     (e: React.MouseEvent) => {
+      // Track cursor for auto-pan
+      autoPanMouseRef.current = { x: e.clientX, y: e.clientY };
+
       // Group header dragging (moves all nodes in the group)
       if (draggingGroupRef.current) {
         const currentZoom = zoomRef.current;
@@ -1145,7 +1199,7 @@ export function SandboxPage() {
         >
           {/* Interactive header bar */}
           <div
-            className="flex items-center gap-1.5 px-2 h-[30px] rounded-t-xl select-none"
+            className="flex items-center gap-2 px-3 h-[42px] rounded-t-xl select-none"
             style={{
               background: borderColor.replace("0.2", "0.1"),
               borderBottom: `1px solid ${borderColor}`,
@@ -1155,11 +1209,11 @@ export function SandboxPage() {
             onMouseDown={(e) => handleGroupDragStart(group, e)}
           >
             {/* Drag grip */}
-            <GripHorizontal className="w-3 h-3 shrink-0" style={{ color: accentColor }} />
+            <GripHorizontal className="w-4 h-4 shrink-0" style={{ color: accentColor }} />
 
             {/* Editable name */}
             <input
-              className="bg-transparent border-none outline-none text-[10px] font-semibold min-w-[60px] flex-1 truncate"
+              className="bg-transparent border-none outline-none text-[11px] font-semibold min-w-[60px] flex-1 truncate"
               style={{ color: accentColor }}
               value={meta.name}
               onClick={(e) => e.stopPropagation()}

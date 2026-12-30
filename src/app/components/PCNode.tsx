@@ -287,7 +287,7 @@ interface PCNodeProps {
 }
 
 export const NODE_WIDTH = 240;
-export const NODE_HEADER_HEIGHT = 36;
+export const NODE_HEADER_HEIGHT = 44;
 
 export const PCNode = memo(function PCNode({
   node,
@@ -423,7 +423,7 @@ export const PCNode = memo(function PCNode({
       <div className="rounded-lg border border-gray-700 bg-[#1a1a2e] shadow-xl overflow-visible">
         {/* Header - draggable */}
         <div
-          className="flex items-center gap-2 px-3 py-2 border-b border-gray-700/60 bg-gray-800/40 rounded-t-lg cursor-grab active:cursor-grabbing"
+          className="flex items-center gap-2 px-3 py-3 border-b border-gray-700/60 bg-gray-800/40 rounded-t-lg cursor-grab active:cursor-grabbing"
           onMouseDown={(e) => {
             e.stopPropagation();
             onDragStart(id, e);
@@ -433,9 +433,9 @@ export const PCNode = memo(function PCNode({
           <span className="text-xs font-semibold text-white truncate flex-1">{title}</span>
           <button
             onClick={(e) => { e.stopPropagation(); onDelete(id); }}
-            className="text-gray-600 hover:text-red-400 transition-colors"
+            className="text-gray-600 hover:text-red-400 transition-colors p-1"
           >
-            <X className="w-3 h-3" />
+            <X className="w-3.5 h-3.5" />
           </button>
         </div>
 

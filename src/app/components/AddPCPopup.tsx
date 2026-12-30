@@ -45,7 +45,7 @@ export function AddPCPopup({ onAddFormFactor, onLoadTemplate }: AddPCPopupProps)
   const cards = activePopup === "addpc" ? formFactorCards : activePopup === "template" ? templateCards : [];
 
   return (
-    <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-3">
+    <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-3 w-full px-4 sm:px-0 sm:w-auto">
       {/* Popup cards */}
       <AnimatePresence>
         {activePopup !== "none" && (
@@ -54,7 +54,7 @@ export function AddPCPopup({ onAddFormFactor, onLoadTemplate }: AddPCPopupProps)
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.9 }}
             transition={{ type: "spring", damping: 20, stiffness: 300 }}
-            className="flex gap-2 p-3 rounded-xl bg-[#1a1a2e]/95 border border-gray-700 backdrop-blur-sm shadow-2xl"
+            className="grid grid-cols-3 sm:flex sm:flex-row gap-2 p-3 rounded-xl bg-[#1a1a2e]/95 border border-gray-700 backdrop-blur-sm shadow-2xl w-full sm:w-auto max-w-[calc(100vw-2rem)] sm:max-w-none"
           >
             {cards.map((card, i) => (
               <motion.button
@@ -67,10 +67,10 @@ export function AddPCPopup({ onAddFormFactor, onLoadTemplate }: AddPCPopupProps)
                     ? handleFormFactor(card.id)
                     : handleTemplate(card.id)
                 }
-                className="flex flex-col items-center gap-2 px-4 py-3 rounded-lg border border-gray-700 bg-gray-800/60 hover:border-teal-600 hover:bg-teal-900/20 transition-all min-w-[80px]"
+                className="flex flex-col items-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2.5 sm:py-3 rounded-lg border border-gray-700 bg-gray-800/60 hover:border-teal-600 hover:bg-teal-900/20 transition-all min-w-0 sm:min-w-[80px]"
               >
                 <span className="text-gray-300">{card.icon}</span>
-                <span className="text-[10px] text-gray-400 font-medium">{card.label}</span>
+                <span className="text-[9px] sm:text-[10px] text-gray-400 font-medium truncate w-full text-center">{card.label}</span>
               </motion.button>
             ))}
           </motion.div>
