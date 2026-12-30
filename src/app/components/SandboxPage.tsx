@@ -164,7 +164,7 @@ export function SandboxPage() {
   const [zoom, setZoom] = useState(0.85);
   const [nodes, setNodes] = useState<PCNodeState[]>([]);
   const [edges, setEdges] = useState<EdgeState[]>([]);
-  const [dashboardOpen, setDashboardOpen] = useState(true);
+  const [dashboardOpen, setDashboardOpen] = useState(() => window.innerWidth >= 768);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [buildResults, setBuildResults] = useState<BuildResult[]>([]);
   const [showShortcuts, setShowShortcuts] = useState(false);

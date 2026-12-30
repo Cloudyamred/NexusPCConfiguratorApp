@@ -208,6 +208,14 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
 
   return (
     <>
+      {/* Tap-outside overlay to close on mobile */}
+      {open && (
+        <div
+          className="absolute inset-0 z-10 md:hidden"
+          onClick={onToggle}
+        />
+      )}
+
       {/* Toggle button — coral/orange pill with skeuomorphic styling */}
       <button
         onClick={onToggle}
