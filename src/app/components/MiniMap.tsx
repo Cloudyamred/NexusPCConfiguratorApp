@@ -1,7 +1,7 @@
 import { memo, useCallback, useRef, useState, useEffect, useMemo } from "react";
 import { NODE_WIDTH, NODE_HEADER_HEIGHT, type PCNodeState } from "./PCNode";
 import type { EdgeState, GroupBounds } from "./canvasTypes";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, Map } from "lucide-react";
 
 // ── Category → color for mini-map node dots ──
 const CATEGORY_COLORS: Record<string, string> = {
@@ -51,8 +51,7 @@ export const MiniMap = memo(function MiniMap({
   dashboardOpen,
   onNavigate,
 }: MiniMapProps) {
-  // Default collapsed on mobile (< 768px)
-  const [collapsed, setCollapsed] = useState(() => window.innerWidth < 768);
+  const [collapsed, setCollapsed] = useState(true);
   const mapRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
 
@@ -135,6 +134,17 @@ export const MiniMap = memo(function MiniMap({
     [navigateToMapPoint]
   );
 
+  const handleTouchStart = useCallback(
+    (e: React.TouchEvent) => {
+      e.stopPropagation();
+      if (e.touches.length === 1) {
+        draggingRef.current = true;
+        navigateToMapPoint(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    },
+    [navigateToMapPoint]
+  );
+
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       if (!draggingRef.current) return;
@@ -143,11 +153,22 @@ export const MiniMap = memo(function MiniMap({
     const handleMouseUp = () => {
       draggingRef.current = false;
     };
+    const handleTouchMove = (e: TouchEvent) => {
+      if (!draggingRef.current || e.touches.length !== 1) return;
+      navigateToMapPoint(e.touches[0].clientX, e.touches[0].clientY);
+    };
+    const handleTouchEnd = () => {
+      draggingRef.current = false;
+    };
     window.addEventListener("mousemove", handleMouseMove);
     window.addEventListener("mouseup", handleMouseUp);
+    window.addEventListener("touchmove", handleTouchMove, { passive: true });
+    window.addEventListener("touchend", handleTouchEnd);
     return () => {
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("mouseup", handleMouseUp);
+      window.removeEventListener("touchmove", handleTouchMove);
+      window.removeEventListener("touchend", handleTouchEnd);
     };
   }, [navigateToMapPoint]);
 
@@ -175,128 +196,180 @@ export const MiniMap = memo(function MiniMap({
   const vpW = vpWorldW * scale;
   const vpH = vpWorldH * scale;
 
-  return (
-    <div
-      className="absolute z-20 select-none"
-      style={{
-        right: dashboardOpen ? 316 : 16,
-        bottom: 16,
-        transition: "right 0.3s ease",
-      }}
+  // Shared SVG content for the minimap
+  const mapSvg = (
+    <svg
+      width={MAP_W}
+      height={MAP_H}
+      viewBox={`0 0 ${mapContentW} ${mapContentH}`}
+      preserveAspectRatio="xMidYMid meet"
     >
-      {/* Toggle button */}
-      <button
-        onClick={() => setCollapsed((c) => !c)}
-        className="flex items-center gap-1 px-2 py-0.5 text-[9px] font-semibold tracking-wider uppercase rounded-t-md ml-auto"
+      {/* Group backgrounds */}
+      {groupBounds.map((gb, i) => (
+        <rect
+          key={`g-${i}`}
+          x={toMapX(gb.left)}
+          y={toMapY(gb.top)}
+          width={gb.width * scale}
+          height={gb.height * scale}
+          rx={2}
+          fill="rgba(0,128,128,0.12)"
+          stroke="rgba(0,128,128,0.3)"
+          strokeWidth={0.5}
+        />
+      ))}
+
+      {/* Edges */}
+      {edges.map((edge) => {
+        const src = nodes.find((n) => n.id === edge.sourceNodeId);
+        const tgt = nodes.find((n) => n.id === edge.targetNodeId);
+        if (!src || !tgt) return null;
+        const sx = toMapX(src.x + NODE_WIDTH / 2);
+        const sy = toMapY(src.y + nodeHeight(src) / 2);
+        const tx = toMapX(tgt.x + NODE_WIDTH / 2);
+        const ty = toMapY(tgt.y + nodeHeight(tgt) / 2);
+        const color =
+          edge.compatible === true
+            ? "rgba(0,200,150,0.4)"
+            : edge.compatible === false
+              ? "rgba(239,68,68,0.4)"
+              : "rgba(100,180,200,0.25)";
+        return (
+          <line
+            key={edge.id}
+            x1={sx}
+            y1={sy}
+            x2={tx}
+            y2={ty}
+            stroke={color}
+            strokeWidth={0.6}
+          />
+        );
+      })}
+
+      {/* Nodes */}
+      {nodes.map((n) => {
+        const nw = NODE_WIDTH * scale;
+        const nh = nodeHeight(n) * scale;
+        const color = CATEGORY_COLORS[n.category] || "#64748b";
+        return (
+          <rect
+            key={n.id}
+            x={toMapX(n.x)}
+            y={toMapY(n.y)}
+            width={Math.max(nw, 2)}
+            height={Math.max(nh, 1.5)}
+            rx={0.8}
+            fill={color}
+            opacity={0.8}
+          />
+        );
+      })}
+
+      {/* Viewport rectangle */}
+      <rect
+        x={vpLeft}
+        y={vpTop}
+        width={vpW}
+        height={vpH}
+        fill="rgba(255,255,255,0.04)"
+        stroke="rgba(255,255,255,0.5)"
+        strokeWidth={1}
+        strokeDasharray="3 2"
+        rx={1}
+      />
+    </svg>
+  );
+
+  return (
+    <>
+      {/* ── Mobile: icon button bottom-right + flyout map above ── */}
+      <div className="md:hidden absolute z-20 select-none" style={{ right: 16, bottom: 24 }}>
+        {/* Expanded map panel — opens upward */}
+        {!collapsed && (
+          <div
+            ref={mapRef}
+            className="rounded-lg overflow-hidden cursor-crosshair mb-2"
+            style={{
+              width: MAP_W,
+              height: MAP_H,
+              background: "rgba(2,45,56,0.92)",
+              border: "1px solid var(--nx-border)",
+              backdropFilter: "blur(8px)",
+              boxShadow: "0 4px 20px rgba(0,0,0,0.4)",
+              marginLeft: -(MAP_W - 40), // right-align with the icon button
+            }}
+            onMouseDown={handleMouseDown}
+            onTouchStart={handleTouchStart}
+          >
+            {mapSvg}
+          </div>
+        )}
+
+        {/* Icon toggle button */}
+        <button
+          onClick={() => setCollapsed((c) => !c)}
+          className="flex items-center justify-center rounded-xl transition-all hover:brightness-110"
+          style={{
+            width: 40,
+            height: 40,
+            background: collapsed
+              ? "linear-gradient(180deg, #05404f, #022d38)"
+              : "linear-gradient(180deg, #1a9e8f, #0d7a6e)",
+            border: "1px solid var(--nx-border)",
+            boxShadow: "0 4px 16px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06)",
+            marginLeft: "auto",
+          }}
+          title={collapsed ? "Show Mini-map" : "Hide Mini-map"}
+        >
+          <Map className="w-4 h-4" style={{ color: collapsed ? "var(--nx-text-muted)" : "#fff" }} />
+        </button>
+      </div>
+
+      {/* ── Desktop: original bottom-right with tab toggle ── */}
+      <div
+        className="hidden md:block absolute z-20 select-none"
         style={{
-          background: "rgba(2,45,56,0.92)",
-          border: "1px solid var(--nx-border)",
-          borderBottom: "none",
-          color: "var(--nx-text-muted)",
+          right: dashboardOpen ? 316 : 16,
+          bottom: 16,
+          transition: "right 0.3s ease",
         }}
       >
-        Mini-map
-        {collapsed ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-      </button>
-
-      {/* Map panel */}
-      {!collapsed && (
-        <div
-          ref={mapRef}
-          className="rounded-lg overflow-hidden cursor-crosshair"
+        {/* Toggle tab */}
+        <button
+          onClick={() => setCollapsed((c) => !c)}
+          className="flex items-center gap-1 px-2 py-0.5 text-[9px] font-semibold tracking-wider uppercase rounded-t-md ml-auto"
           style={{
-            width: MAP_W,
-            height: MAP_H,
-            background: "rgba(2,45,56,0.88)",
+            background: "rgba(2,45,56,0.92)",
             border: "1px solid var(--nx-border)",
-            backdropFilter: "blur(8px)",
-            boxShadow: "0 4px 20px rgba(0,0,0,0.4)",
+            borderBottom: "none",
+            color: "var(--nx-text-muted)",
           }}
-          onMouseDown={handleMouseDown}
         >
-          <svg
-            width={MAP_W}
-            height={MAP_H}
-            viewBox={`0 0 ${mapContentW} ${mapContentH}`}
-            preserveAspectRatio="xMidYMid meet"
+          Mini-map
+          {collapsed ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+        </button>
+
+        {/* Map panel */}
+        {!collapsed && (
+          <div
+            ref={mapRef}
+            className="rounded-lg overflow-hidden cursor-crosshair"
+            style={{
+              width: MAP_W,
+              height: MAP_H,
+              background: "rgba(2,45,56,0.88)",
+              border: "1px solid var(--nx-border)",
+              backdropFilter: "blur(8px)",
+              boxShadow: "0 4px 20px rgba(0,0,0,0.4)",
+            }}
+            onMouseDown={handleMouseDown}
+            onTouchStart={handleTouchStart}
           >
-            {/* Group backgrounds */}
-            {groupBounds.map((gb, i) => (
-              <rect
-                key={`g-${i}`}
-                x={toMapX(gb.left)}
-                y={toMapY(gb.top)}
-                width={gb.width * scale}
-                height={gb.height * scale}
-                rx={2}
-                fill="rgba(0,128,128,0.12)"
-                stroke="rgba(0,128,128,0.3)"
-                strokeWidth={0.5}
-              />
-            ))}
-
-            {/* Edges */}
-            {edges.map((edge) => {
-              const src = nodes.find((n) => n.id === edge.sourceNodeId);
-              const tgt = nodes.find((n) => n.id === edge.targetNodeId);
-              if (!src || !tgt) return null;
-              const sx = toMapX(src.x + NODE_WIDTH / 2);
-              const sy = toMapY(src.y + nodeHeight(src) / 2);
-              const tx = toMapX(tgt.x + NODE_WIDTH / 2);
-              const ty = toMapY(tgt.y + nodeHeight(tgt) / 2);
-              const color =
-                edge.compatible === true
-                  ? "rgba(0,200,150,0.4)"
-                  : edge.compatible === false
-                    ? "rgba(239,68,68,0.4)"
-                    : "rgba(100,180,200,0.25)";
-              return (
-                <line
-                  key={edge.id}
-                  x1={sx}
-                  y1={sy}
-                  x2={tx}
-                  y2={ty}
-                  stroke={color}
-                  strokeWidth={0.6}
-                />
-              );
-            })}
-
-            {/* Nodes */}
-            {nodes.map((n) => {
-              const nw = NODE_WIDTH * scale;
-              const nh = nodeHeight(n) * scale;
-              const color = CATEGORY_COLORS[n.category] || "#64748b";
-              return (
-                <rect
-                  key={n.id}
-                  x={toMapX(n.x)}
-                  y={toMapY(n.y)}
-                  width={Math.max(nw, 2)}
-                  height={Math.max(nh, 1.5)}
-                  rx={0.8}
-                  fill={color}
-                  opacity={0.8}
-                />
-              );
-            })}
-
-            {/* Viewport rectangle */}
-            <rect
-              x={vpLeft}
-              y={vpTop}
-              width={vpW}
-              height={vpH}
-              fill="rgba(255,255,255,0.04)"
-              stroke="rgba(255,255,255,0.5)"
-              strokeWidth={1}
-              strokeDasharray="3 2"
-              rx={1}
-            />
-          </svg>
-        </div>
-      )}
-    </div>
+            {mapSvg}
+          </div>
+        )}
+      </div>
+    </>
   );
 });
