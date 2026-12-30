@@ -1,0 +1,11 @@
+{
+  "title": "Nexus PC Build",
+  "description": "Build and customize your ideal PC with an interactive node-based configurator, featuring performance calculations and price estimations for all users.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

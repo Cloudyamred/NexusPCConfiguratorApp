@@ -1,0 +1,1193 @@
+// ============================================================
+// Nexus PC — Relational-like JSON Database (KV Store Schemas)
+// ============================================================
+// This file defines all seed data stored as JSON arrays in the
+// kv_store under specific keys. The structure mimics relational
+// tables with foreign-key-like references via IDs and enums.
+// ============================================================
+
+// ─────────────────────────────────────────────────────────────
+// KEY: catalog_components
+// ─────────────────────────────────────────────────────────────
+// A flat array of component objects. Each object has:
+//   - id:        unique string identifier (category-brand-model)
+//   - category:  enum for filtering ("cpu"|"motherboard"|"gpu"|"ram"|"storage"|"psu"|"case"|"cpu_cooler"|"case_fan"|"rgb"|"monitor"|"keyboard"|"mouse")
+//   - name:      human-readable product name
+//   - brand:     manufacturer
+//   - price_usd: number
+//   - specs:     category-specific nested object
+//   - tags:      array of strings for template matching
+// ─────────────────────────────────────────────────────────────
+
+export const catalogComponents = [
+  // ── CPUs ───────────────────────────────────────────────────
+  {
+    id: "cpu-intel-i9-14900k",
+    category: "cpu",
+    name: "Intel Core i9-14900K",
+    brand: "Intel",
+    price_usd: 549,
+    specs: {
+      socket: "LGA1700",
+      cores: 24,
+      threads: 32,
+      base_clock_ghz: 3.2,
+      boost_clock_ghz: 6.0,
+      tdp_watts: 125,
+      max_tdp_watts: 253,
+      has_igpu: true,
+      igpu_name: "Intel UHD 770",
+      memory_type: "DDR5",
+      pcie_gen: 5
+    },
+    tags: ["gaming", "workstation", "high-end"]
+  },
+  {
+    id: "cpu-intel-i5-14600k",
+    category: "cpu",
+    name: "Intel Core i5-14600K",
+    brand: "Intel",
+    price_usd: 299,
+    specs: {
+      socket: "LGA1700",
+      cores: 14,
+      threads: 20,
+      base_clock_ghz: 3.5,
+      boost_clock_ghz: 5.3,
+      tdp_watts: 125,
+      max_tdp_watts: 181,
+      has_igpu: true,
+      igpu_name: "Intel UHD 770",
+      memory_type: "DDR5",
+      pcie_gen: 5
+    },
+    tags: ["gaming", "daily", "mid-range"]
+  },
+  {
+    id: "cpu-amd-r9-7950x",
+    category: "cpu",
+    name: "AMD Ryzen 9 7950X",
+    brand: "AMD",
+    price_usd: 599,
+    specs: {
+      socket: "AM5",
+      cores: 16,
+      threads: 32,
+      base_clock_ghz: 4.5,
+      boost_clock_ghz: 5.7,
+      tdp_watts: 170,
+      max_tdp_watts: 230,
+      has_igpu: true,
+      igpu_name: "AMD Radeon Graphics",
+      memory_type: "DDR5",
+      pcie_gen: 5
+    },
+    tags: ["workstation", "gaming", "high-end"]
+  },
+  {
+    id: "cpu-amd-r5-7600",
+    category: "cpu",
+    name: "AMD Ryzen 5 7600",
+    brand: "AMD",
+    price_usd: 199,
+    specs: {
+      socket: "AM5",
+      cores: 6,
+      threads: 12,
+      base_clock_ghz: 3.8,
+      boost_clock_ghz: 5.1,
+      tdp_watts: 65,
+      max_tdp_watts: 88,
+      has_igpu: true,
+      igpu_name: "AMD Radeon Graphics",
+      memory_type: "DDR5",
+      pcie_gen: 5
+    },
+    tags: ["daily", "gaming", "budget"]
+  },
+
+  // ── Motherboards ───────────────────────────────────────────
+  {
+    id: "mobo-asus-rog-z790-eatx",
+    category: "motherboard",
+    name: "ASUS ROG Maximus Z790 Extreme",
+    brand: "ASUS",
+    price_usd: 799,
+    specs: {
+      socket: "LGA1700",
+      form_factor: "E-ATX",
+      chipset: "Z790",
+      ram_slots: 4,
+      max_ram_gb: 128,
+      memory_type: "DDR5",
+      m2_slots: 5,
+      pcie_x16_slots: 2,
+      pcie_gen: 5,
+      usb_ports: 12,
+      has_wifi: true,
+      has_bluetooth: true,
+      audio_codec: "ALC4082"
+    },
+    tags: ["gaming", "workstation", "high-end"]
+  },
+  {
+    id: "mobo-msi-mag-b650-atx",
+    category: "motherboard",
+    name: "MSI MAG B650 TOMAHAWK WiFi",
+    brand: "MSI",
+    price_usd: 219,
+    specs: {
+      socket: "AM5",
+      form_factor: "ATX",
+      chipset: "B650",
+      ram_slots: 4,
+      max_ram_gb: 128,
+      memory_type: "DDR5",
+      m2_slots: 2,
+      pcie_x16_slots: 2,
+      pcie_gen: 4,
+      usb_ports: 9,
+      has_wifi: true,
+      has_bluetooth: true,
+      audio_codec: "ALC4080"
+    },
+    tags: ["gaming", "daily", "mid-range"]
+  },
+  {
+    id: "mobo-gigabyte-b760m-matx",
+    category: "motherboard",
+    name: "Gigabyte B760M AORUS Elite",
+    brand: "Gigabyte",
+    price_usd: 159,
+    specs: {
+      socket: "LGA1700",
+      form_factor: "M-ATX",
+      chipset: "B760",
+      ram_slots: 2,
+      max_ram_gb: 64,
+      memory_type: "DDR5",
+      m2_slots: 2,
+      pcie_x16_slots: 1,
+      pcie_gen: 4,
+      usb_ports: 6,
+      has_wifi: false,
+      has_bluetooth: false,
+      audio_codec: "ALC897"
+    },
+    tags: ["daily", "budget"]
+  },
+  {
+    id: "mobo-asus-rog-b650e-mitx",
+    category: "motherboard",
+    name: "ASUS ROG Strix B650E-I Gaming WiFi",
+    brand: "ASUS",
+    price_usd: 289,
+    specs: {
+      socket: "AM5",
+      form_factor: "Mini ITX",
+      chipset: "B650E",
+      ram_slots: 2,
+      max_ram_gb: 64,
+      memory_type: "DDR5",
+      m2_slots: 2,
+      pcie_x16_slots: 1,
+      pcie_gen: 5,
+      usb_ports: 7,
+      has_wifi: true,
+      has_bluetooth: true,
+      audio_codec: "ALC4080"
+    },
+    tags: ["gaming", "compact"]
+  },
+  {
+    id: "mobo-asrock-z790-micropc",
+    category: "motherboard",
+    name: "ASRock Z790 PG-ITX/TB4",
+    brand: "ASRock",
+    price_usd: 339,
+    specs: {
+      socket: "LGA1700",
+      form_factor: "Micro PC",
+      chipset: "Z790",
+      ram_slots: 2,
+      max_ram_gb: 64,
+      memory_type: "DDR5",
+      m2_slots: 3,
+      pcie_x16_slots: 1,
+      pcie_gen: 5,
+      usb_ports: 8,
+      has_wifi: true,
+      has_bluetooth: true,
+      audio_codec: "ALC4082"
+    },
+    tags: ["compact", "workstation"]
+  },
+
+  // ── GPUs ───────────────────────────────────────────────────
+  {
+    id: "gpu-nvidia-rtx4090",
+    category: "gpu",
+    name: "NVIDIA GeForce RTX 4090 FE",
+    brand: "NVIDIA",
+    price_usd: 1599,
+    specs: {
+      vram_gb: 24,
+      vram_type: "GDDR6X",
+      tdp_watts: 450,
+      length_mm: 336,
+      thickness_slots: 3.5,
+      recommended_psu_watts: 850,
+      pcie_gen: 4,
+      fan_count: 3,
+      gpu_size_class: "three_fan",
+      base_clock_mhz: 2235,
+      boost_clock_mhz: 2520
+    },
+    tags: ["gaming", "workstation", "high-end"]
+  },
+  {
+    id: "gpu-nvidia-rtx4060",
+    category: "gpu",
+    name: "NVIDIA GeForce RTX 4060",
+    brand: "NVIDIA",
+    price_usd: 299,
+    specs: {
+      vram_gb: 8,
+      vram_type: "GDDR6",
+      tdp_watts: 115,
+      length_mm: 240,
+      thickness_slots: 2,
+      recommended_psu_watts: 550,
+      pcie_gen: 4,
+      fan_count: 2,
+      gpu_size_class: "two_fan",
+      base_clock_mhz: 1830,
+      boost_clock_mhz: 2460
+    },
+    tags: ["gaming", "daily", "mid-range"]
+  },
+  {
+    id: "gpu-amd-rx7900xtx",
+    category: "gpu",
+    name: "AMD Radeon RX 7900 XTX",
+    brand: "AMD",
+    price_usd: 949,
+    specs: {
+      vram_gb: 24,
+      vram_type: "GDDR6",
+      tdp_watts: 355,
+      length_mm: 287,
+      thickness_slots: 2.5,
+      recommended_psu_watts: 800,
+      pcie_gen: 4,
+      fan_count: 3,
+      gpu_size_class: "three_fan",
+      base_clock_mhz: 1855,
+      boost_clock_mhz: 2500
+    },
+    tags: ["gaming", "workstation", "high-end"]
+  },
+  {
+    id: "gpu-nvidia-rtx4060-lp",
+    category: "gpu",
+    name: "NVIDIA GeForce RTX 4060 LP",
+    brand: "NVIDIA",
+    price_usd: 319,
+    specs: {
+      vram_gb: 8,
+      vram_type: "GDDR6",
+      tdp_watts: 115,
+      length_mm: 170,
+      thickness_slots: 1,
+      recommended_psu_watts: 550,
+      pcie_gen: 4,
+      fan_count: 1,
+      gpu_size_class: "low_profile",
+      base_clock_mhz: 1830,
+      boost_clock_mhz: 2460
+    },
+    tags: ["compact", "daily"]
+  },
+
+  // ── RAM ────────────────────────────────────────────────────
+  {
+    id: "ram-corsair-ddr5-32gb",
+    category: "ram",
+    name: "Corsair Vengeance DDR5-6000 32GB (2x16GB)",
+    brand: "Corsair",
+    price_usd: 109,
+    specs: {
+      type: "DDR5",
+      capacity_gb: 32,
+      sticks: 2,
+      speed_mhz: 6000,
+      latency: "CL30",
+      voltage: 1.35,
+      height_mm: 34
+    },
+    tags: ["gaming", "workstation", "mid-range"]
+  },
+  {
+    id: "ram-gskill-ddr5-64gb",
+    category: "ram",
+    name: "G.Skill Trident Z5 RGB DDR5-6400 64GB (2x32GB)",
+    brand: "G.Skill",
+    price_usd: 219,
+    specs: {
+      type: "DDR5",
+      capacity_gb: 64,
+      sticks: 2,
+      speed_mhz: 6400,
+      latency: "CL32",
+      voltage: 1.4,
+      height_mm: 42
+    },
+    tags: ["workstation", "high-end"]
+  },
+  {
+    id: "ram-kingston-ddr5-16gb",
+    category: "ram",
+    name: "Kingston FURY Beast DDR5-5600 16GB (2x8GB)",
+    brand: "Kingston",
+    price_usd: 59,
+    specs: {
+      type: "DDR5",
+      capacity_gb: 16,
+      sticks: 2,
+      speed_mhz: 5600,
+      latency: "CL36",
+      voltage: 1.25,
+      height_mm: 34
+    },
+    tags: ["daily", "budget"]
+  },
+
+  // ── Storage ────────────────────────────────────────────────
+  {
+    id: "storage-samsung-990pro-2tb",
+    category: "storage",
+    name: "Samsung 990 Pro 2TB NVMe",
+    brand: "Samsung",
+    price_usd: 179,
+    specs: {
+      type: "NVMe",
+      interface: "M.2 PCIe 4.0",
+      capacity_gb: 2000,
+      read_speed_mbps: 7450,
+      write_speed_mbps: 6900,
+      form_factor: "M.2 2280"
+    },
+    tags: ["gaming", "workstation", "high-end"]
+  },
+  {
+    id: "storage-wd-sn770-1tb",
+    category: "storage",
+    name: "WD Black SN770 1TB NVMe",
+    brand: "Western Digital",
+    price_usd: 79,
+    specs: {
+      type: "NVMe",
+      interface: "M.2 PCIe 4.0",
+      capacity_gb: 1000,
+      read_speed_mbps: 5150,
+      write_speed_mbps: 4900,
+      form_factor: "M.2 2280"
+    },
+    tags: ["gaming", "daily", "mid-range"]
+  },
+  {
+    id: "storage-crucial-p3-500gb",
+    category: "storage",
+    name: "Crucial P3 500GB NVMe",
+    brand: "Crucial",
+    price_usd: 39,
+    specs: {
+      type: "NVMe",
+      interface: "M.2 PCIe 3.0",
+      capacity_gb: 500,
+      read_speed_mbps: 3500,
+      write_speed_mbps: 1900,
+      form_factor: "M.2 2280"
+    },
+    tags: ["daily", "budget"]
+  },
+
+  // ── PSUs ───────────────────────────────────────────────────
+  {
+    id: "psu-corsair-rm1000x-atx",
+    category: "psu",
+    name: "Corsair RM1000x",
+    brand: "Corsair",
+    price_usd: 189,
+    specs: {
+      form_factor: "ATX",
+      wattage: 1000,
+      efficiency_rating: "80+ Gold",
+      modular: "Full",
+      fan_size_mm: 135,
+      depth_mm: 160
+    },
+    tags: ["gaming", "workstation", "high-end"]
+  },
+  {
+    id: "psu-evga-750-atx",
+    category: "psu",
+    name: "EVGA SuperNOVA 750 G7",
+    brand: "EVGA",
+    price_usd: 109,
+    specs: {
+      form_factor: "ATX",
+      wattage: 750,
+      efficiency_rating: "80+ Gold",
+      modular: "Full",
+      fan_size_mm: 135,
+      depth_mm: 150
+    },
+    tags: ["gaming", "daily", "mid-range"]
+  },
+  {
+    id: "psu-corsair-sf750-sfx",
+    category: "psu",
+    name: "Corsair SF750 Platinum",
+    brand: "Corsair",
+    price_usd: 179,
+    specs: {
+      form_factor: "SFX",
+      wattage: 750,
+      efficiency_rating: "80+ Platinum",
+      modular: "Full",
+      fan_size_mm: 92,
+      depth_mm: 100
+    },
+    tags: ["compact", "gaming"]
+  },
+  {
+    id: "psu-silverstone-sx500-sfx",
+    category: "psu",
+    name: "SilverStone SX500-LG V2",
+    brand: "SilverStone",
+    price_usd: 99,
+    specs: {
+      form_factor: "SFX",
+      wattage: 500,
+      efficiency_rating: "80+ Gold",
+      modular: "Full",
+      fan_size_mm: 92,
+      depth_mm: 100
+    },
+    tags: ["compact", "daily", "budget"]
+  },
+
+  // ── PC Cases ───────────────────────────────────────────────
+  {
+    id: "case-lianli-o11d-evo",
+    category: "case",
+    name: "Lian Li O11 Dynamic EVO",
+    brand: "Lian Li",
+    price_usd: 169,
+    specs: {
+      supported_mobo_form_factors: ["E-ATX", "ATX", "M-ATX", "Mini ITX"],
+      supported_psu_form_factors: ["ATX", "SFX"],
+      max_gpu_length_mm: 420,
+      max_cooler_height_mm: 167,
+      max_fan_slots: 10,
+      drive_bays_35: 2,
+      drive_bays_25: 4,
+      dimensions_mm: { l: 465, w: 285, h: 459 }
+    },
+    tags: ["gaming", "workstation", "high-end"]
+  },
+  {
+    id: "case-nzxt-h5-flow",
+    category: "case",
+    name: "NZXT H5 Flow",
+    brand: "NZXT",
+    price_usd: 94,
+    specs: {
+      supported_mobo_form_factors: ["ATX", "M-ATX", "Mini ITX"],
+      supported_psu_form_factors: ["ATX"],
+      max_gpu_length_mm: 365,
+      max_cooler_height_mm: 165,
+      max_fan_slots: 6,
+      drive_bays_35: 1,
+      drive_bays_25: 2,
+      dimensions_mm: { l: 446, w: 227, h: 464 }
+    },
+    tags: ["gaming", "daily", "mid-range"]
+  },
+  {
+    id: "case-nr200p-max",
+    category: "case",
+    name: "Cooler Master NR200P Max",
+    brand: "Cooler Master",
+    price_usd: 159,
+    specs: {
+      supported_mobo_form_factors: ["Mini ITX", "Micro PC"],
+      supported_psu_form_factors: ["SFX"],
+      max_gpu_length_mm: 330,
+      max_cooler_height_mm: 153,
+      max_fan_slots: 5,
+      drive_bays_35: 1,
+      drive_bays_25: 3,
+      dimensions_mm: { l: 376, w: 185, h: 292 }
+    },
+    tags: ["compact"]
+  },
+
+  // ── CPU Coolers ────────────────────────────────────────────
+  {
+    id: "cooler-noctua-nh-l9i",
+    category: "cpu_cooler",
+    name: "Noctua NH-L9i-17xx",
+    brand: "Noctua",
+    price_usd: 49,
+    specs: {
+      type: "low_profile",
+      height_mm: 37,
+      tdp_rating_watts: 65,
+      fan_size_mm: 92,
+      supported_sockets: ["LGA1700"],
+      noise_dba: 23.6
+    },
+    tags: ["compact", "daily"]
+  },
+  {
+    id: "cooler-noctua-nhd15",
+    category: "cpu_cooler",
+    name: "Noctua NH-D15",
+    brand: "Noctua",
+    price_usd: 109,
+    specs: {
+      type: "tower",
+      height_mm: 165,
+      tdp_rating_watts: 250,
+      fan_size_mm: 150,
+      supported_sockets: ["LGA1700", "AM5"],
+      noise_dba: 24.6
+    },
+    tags: ["gaming", "workstation", "high-end"]
+  },
+  {
+    id: "cooler-arctic-lf2-360",
+    category: "cpu_cooler",
+    name: "Arctic Liquid Freezer II 360",
+    brand: "Arctic",
+    price_usd: 119,
+    specs: {
+      type: "aio",
+      radiator_size_mm: 360,
+      height_mm: 53,
+      tdp_rating_watts: 350,
+      fan_size_mm: 120,
+      supported_sockets: ["LGA1700", "AM5"],
+      noise_dba: 22.5
+    },
+    tags: ["gaming", "workstation", "high-end"]
+  },
+  {
+    id: "cooler-cm-hyper212",
+    category: "cpu_cooler",
+    name: "Cooler Master Hyper 212",
+    brand: "Cooler Master",
+    price_usd: 39,
+    specs: {
+      type: "tower",
+      height_mm: 158,
+      tdp_rating_watts: 150,
+      fan_size_mm: 120,
+      supported_sockets: ["LGA1700", "AM5"],
+      noise_dba: 26
+    },
+    tags: ["daily", "mid-range"]
+  },
+
+  // ── Case Fans ──────────────────────────────────────────────
+  {
+    id: "fan-noctua-nfa12x25",
+    category: "case_fan",
+    name: "Noctua NF-A12x25 PWM",
+    brand: "Noctua",
+    price_usd: 32,
+    specs: {
+      size_mm: 120,
+      rpm_max: 2000,
+      airflow_cfm: 60.1,
+      noise_dba: 22.6,
+      tdp_watts: 1.5
+    },
+    tags: ["gaming", "workstation"]
+  },
+  {
+    id: "fan-arctic-p12-5pack",
+    category: "case_fan",
+    name: "Arctic P12 PWM PST (5-pack)",
+    brand: "Arctic",
+    price_usd: 30,
+    specs: {
+      size_mm: 120,
+      rpm_max: 1800,
+      airflow_cfm: 56.3,
+      noise_dba: 22.5,
+      quantity: 5,
+      tdp_watts: 1.2
+    },
+    tags: ["daily", "budget"]
+  },
+
+  // ── RGB ────────────────────────────────────────────────────
+  {
+    id: "rgb-corsair-ls100",
+    category: "rgb",
+    name: "Corsair iCUE LS100 Smart Lighting Strip",
+    brand: "Corsair",
+    price_usd: 79,
+    specs: {
+      led_count: 27,
+      length_mm: 450,
+      software: "iCUE",
+      connector: "USB",
+      tdp_watts: 5
+    },
+    tags: ["gaming"]
+  },
+  {
+    id: "rgb-nzxt-hue2",
+    category: "rgb",
+    name: "NZXT HUE 2 RGB Lighting Kit",
+    brand: "NZXT",
+    price_usd: 49,
+    specs: {
+      led_count: 40,
+      length_mm: 300,
+      software: "CAM",
+      connector: "USB",
+      tdp_watts: 4
+    },
+    tags: ["gaming"]
+  },
+
+  // ── Monitors ───────────────────────────────────────────────
+  {
+    id: "monitor-lg-27gp850b",
+    category: "monitor",
+    name: "LG 27GP850-B 27\" QHD 165Hz",
+    brand: "LG",
+    price_usd: 349,
+    specs: {
+      size_inches: 27,
+      resolution: "2560x1440",
+      panel_type: "Nano IPS",
+      refresh_rate_hz: 165,
+      response_time_ms: 1,
+      hdr: "HDR400",
+      adaptive_sync: "G-Sync Compatible"
+    },
+    tags: ["gaming"]
+  },
+  {
+    id: "monitor-dell-u2723qe",
+    category: "monitor",
+    name: "Dell U2723QE 27\" 4K USB-C",
+    brand: "Dell",
+    price_usd: 519,
+    specs: {
+      size_inches: 27,
+      resolution: "3840x2160",
+      panel_type: "IPS Black",
+      refresh_rate_hz: 60,
+      response_time_ms: 5,
+      hdr: "HDR400",
+      adaptive_sync: "None"
+    },
+    tags: ["workstation", "daily"]
+  },
+
+  // ── Keyboards ──────────────────────────────────────────────
+  {
+    id: "kb-corsair-k70",
+    category: "keyboard",
+    name: "Corsair K70 RGB Pro",
+    brand: "Corsair",
+    price_usd: 159,
+    specs: {
+      type: "Mechanical",
+      switch: "Cherry MX Red",
+      layout: "Full-size",
+      connectivity: "USB-C",
+      rgb: true
+    },
+    tags: ["gaming"]
+  },
+  {
+    id: "kb-keychron-q1",
+    category: "keyboard",
+    name: "Keychron Q1 Pro",
+    brand: "Keychron",
+    price_usd: 199,
+    specs: {
+      type: "Mechanical",
+      switch: "Gateron G Pro Brown",
+      layout: "75%",
+      connectivity: "USB-C / Bluetooth",
+      rgb: true
+    },
+    tags: ["workstation", "daily"]
+  },
+
+  // ── Mice ───────────────────────────────────────────────────
+  {
+    id: "mouse-logitech-gpro",
+    category: "mouse",
+    name: "Logitech G Pro X Superlight 2",
+    brand: "Logitech",
+    price_usd: 159,
+    specs: {
+      dpi_max: 32000,
+      weight_g: 60,
+      sensor: "HERO 2",
+      connectivity: "Wireless",
+      buttons: 5
+    },
+    tags: ["gaming"]
+  },
+  {
+    id: "mouse-logitech-mx3s",
+    category: "mouse",
+    name: "Logitech MX Master 3S",
+    brand: "Logitech",
+    price_usd: 99,
+    specs: {
+      dpi_max: 8000,
+      weight_g: 141,
+      sensor: "Darkfield",
+      connectivity: "Bluetooth / USB-C",
+      buttons: 7
+    },
+    tags: ["workstation", "daily"]
+  }
+];
+
+// ─────────────────────────────────────────────────────────────
+// KEY: logic_compatibility_rules
+// ─────────────────────────────────────────────────────────────
+// Defines validation rules the frontend evaluates when
+// connecting two nodes. Each rule specifies:
+//   - id:          unique rule identifier
+//   - name:        human-readable description
+//   - source:      the category of the "from" node
+//   - target:      the category of the "to" node
+//   - type:        "exact_match" | "range_check" | "array_contains" | "formula"
+//   - severity:    "mandatory" | "warning"
+//   - field_source: dot-path in source component specs
+//   - field_target: dot-path in target component specs
+//   - operator:     comparison operator
+//   - formula:      (for type="formula") expression string
+//   - message:      error message template
+// ─────────────────────────────────────────────────────────────
+
+export const compatibilityRules = [
+  // ── CPU ↔ Motherboard ──────────────────────────────────────
+  {
+    id: "rule-cpu-mobo-socket",
+    name: "CPU socket must match Motherboard socket",
+    source: "cpu",
+    target: "motherboard",
+    type: "exact_match",
+    severity: "mandatory",
+    field_source: "specs.socket",
+    field_target: "specs.socket",
+    operator: "==",
+    message: "CPU socket ({source_value}) does not match motherboard socket ({target_value})"
+  },
+  {
+    id: "rule-cpu-mobo-memory",
+    name: "CPU memory type must match Motherboard memory type",
+    source: "cpu",
+    target: "motherboard",
+    type: "exact_match",
+    severity: "mandatory",
+    field_source: "specs.memory_type",
+    field_target: "specs.memory_type",
+    operator: "==",
+    message: "CPU requires {source_value} but motherboard supports {target_value}"
+  },
+
+  // ── RAM ↔ Motherboard ──────────────────────────────────────
+  {
+    id: "rule-ram-mobo-type",
+    name: "RAM type must match Motherboard memory type",
+    source: "ram",
+    target: "motherboard",
+    type: "exact_match",
+    severity: "mandatory",
+    field_source: "specs.type",
+    field_target: "specs.memory_type",
+    operator: "==",
+    message: "RAM type ({source_value}) incompatible with motherboard ({target_value})"
+  },
+  {
+    id: "rule-ram-mobo-slots",
+    name: "RAM stick count must not exceed Motherboard slots",
+    source: "ram",
+    target: "motherboard",
+    type: "range_check",
+    severity: "mandatory",
+    field_source: "specs.sticks",
+    field_target: "specs.ram_slots",
+    operator: "<=",
+    message: "RAM requires {source_value} slots but motherboard only has {target_value}"
+  },
+
+  // ── GPU ↔ Case ─────────────────────────────────────────────
+  {
+    id: "rule-gpu-case-length",
+    name: "GPU length must fit in PC Case",
+    source: "gpu",
+    target: "case",
+    type: "range_check",
+    severity: "mandatory",
+    field_source: "specs.length_mm",
+    field_target: "specs.max_gpu_length_mm",
+    operator: "<=",
+    message: "GPU length ({source_value}mm) exceeds case max ({target_value}mm)"
+  },
+
+  // ── CPU Cooler ↔ Case ──────────────────────────────────────
+  {
+    id: "rule-cooler-case-height",
+    name: "CPU cooler height must fit in PC Case",
+    source: "cpu_cooler",
+    target: "case",
+    type: "range_check",
+    severity: "mandatory",
+    field_source: "specs.height_mm",
+    field_target: "specs.max_cooler_height_mm",
+    operator: "<=",
+    message: "Cooler height ({source_value}mm) exceeds case max ({target_value}mm)"
+  },
+
+  // ── CPU Cooler ↔ CPU (Socket) ──────────────────────────────
+  {
+    id: "rule-cooler-cpu-socket",
+    name: "CPU cooler must support CPU socket",
+    source: "cpu_cooler",
+    target: "cpu",
+    type: "array_contains",
+    severity: "mandatory",
+    field_source: "specs.supported_sockets",
+    field_target: "specs.socket",
+    operator: "contains",
+    message: "Cooler does not support {target_value} socket"
+  },
+
+  // ── CPU Cooler ↔ CPU (TDP) ─────────────────────────────────
+  {
+    id: "rule-cooler-cpu-tdp",
+    name: "CPU cooler TDP rating must handle CPU TDP",
+    source: "cpu_cooler",
+    target: "cpu",
+    type: "range_check",
+    severity: "warning",
+    field_source: "specs.tdp_rating_watts",
+    field_target: "specs.tdp_watts",
+    operator: ">=",
+    message: "Cooler TDP rating ({source_value}W) may be insufficient for CPU ({target_value}W)"
+  },
+
+  // ── Motherboard ↔ Case ─────────────────────────────────────
+  {
+    id: "rule-mobo-case-formfactor",
+    name: "Motherboard form factor must be supported by Case",
+    source: "motherboard",
+    target: "case",
+    type: "array_contains",
+    severity: "mandatory",
+    field_source: "specs.form_factor",
+    field_target: "specs.supported_mobo_form_factors",
+    operator: "in",
+    message: "{source_value} motherboard does not fit in this case (supports: {target_value})"
+  },
+
+  // ── PSU ↔ Case ─────────────────────────────────────────────
+  {
+    id: "rule-psu-case-formfactor",
+    name: "PSU form factor must be supported by Case",
+    source: "psu",
+    target: "case",
+    type: "array_contains",
+    severity: "mandatory",
+    field_source: "specs.form_factor",
+    field_target: "specs.supported_psu_form_factors",
+    operator: "in",
+    message: "{source_value} PSU does not fit in this case (supports: {target_value})"
+  },
+
+  // ── PSU ↔ System (Power Formula) ──────────────────────────
+  {
+    id: "rule-psu-total-power",
+    name: "PSU wattage must cover total system TDP × 1.25",
+    source: "psu",
+    target: "_system",
+    type: "formula",
+    severity: "mandatory",
+    formula: "psu.specs.wattage >= (sum(cpu.specs.tdp_watts, gpu.specs.tdp_watts) * 1.25)",
+    message: "PSU ({source_value}W) insufficient for estimated system draw ({target_value}W needed)"
+  },
+
+  // ── Storage ↔ Motherboard ─────────────────────────────────
+  {
+    id: "rule-storage-mobo-m2slots",
+    name: "NVMe count must not exceed Motherboard M.2 slots",
+    source: "storage",
+    target: "motherboard",
+    type: "range_check",
+    severity: "mandatory",
+    field_source: "_count",
+    field_target: "specs.m2_slots",
+    operator: "<=",
+    message: "Too many NVMe drives ({source_value}) for motherboard M.2 slots ({target_value})"
+  }
+];
+
+// ─────────────────────────────────────────────────────────────
+// KEY: logic_performance_weights
+// ─────────────────────────────────────────────────────────────
+// Weights used to compute the 0-100% performance scores for
+// Gaming, Workstation, and Daily Use categories. Each weight
+// maps a component category to its contribution factor.
+// ─────────────────────────────────────────────────────────────
+
+export const performanceWeights = {
+  gaming: {
+    gpu: 0.45,
+    cpu: 0.25,
+    ram: 0.15,
+    storage: 0.10,
+    cooling: 0.05,
+    description: "Heavily GPU-bound. VRAM, clock speed, and FPS throughput dominate."
+  },
+  workstation: {
+    cpu: 0.40,
+    ram: 0.25,
+    gpu: 0.15,
+    storage: 0.15,
+    cooling: 0.05,
+    description: "CPU multi-core and RAM capacity drive productivity workloads."
+  },
+  daily: {
+    cpu: 0.30,
+    storage: 0.25,
+    ram: 0.25,
+    gpu: 0.10,
+    cooling: 0.10,
+    description: "Balanced across responsiveness, storage speed, and efficiency."
+  }
+};
+
+// ─────────────────────────────────────────────────────────────
+// KEY: logic_scoring_benchmarks
+// ─────────────────────────────────────────────────────────────
+// Min/max benchmark values per category used to normalize
+// component specs into 0-100 scores before applying weights.
+// ─────────────────────────────────────────────────────────────
+
+export const scoringBenchmarks = {
+  cpu: {
+    metric: "cores * boost_clock_ghz",
+    min: 12,    // e.g. 2 cores × 3.0 GHz entry
+    max: 180    // e.g. 24 cores × 6.0 GHz ceiling
+  },
+  gpu: {
+    metric: "vram_gb * boost_clock_mhz / 100",
+    min: 10,    // low-end
+    max: 700    // 24GB × 2520MHz / 100
+  },
+  ram: {
+    metric: "capacity_gb * speed_mhz / 1000",
+    min: 8,     // 8GB × 3200 / 1000
+    max: 450    // 128GB × 6400 / 1000
+  },
+  storage: {
+    metric: "read_speed_mbps / 100",
+    min: 5,     // HDD ~500MB/s / 100
+    max: 80     // 7450MB/s / 100
+  },
+  cooling: {
+    metric: "tdp_rating_watts",
+    min: 50,
+    max: 350
+  }
+};
+
+// ─────────────────────────────────────────────────────────────
+// KEY: power_estimation_rules
+// ─────────────────────────────────────────────────────────────
+// Rules for calculating total wattage and voltage estimation.
+// ─────────────────────────────────────────────────────────────
+
+export const powerEstimationRules = {
+  voltage_standard: 120,
+  voltage_international: 230,
+  default_region: "US",
+  component_tdp_fields: {
+    cpu: "specs.tdp_watts",
+    gpu: "specs.tdp_watts",
+    ram: 5,                   // fixed estimate per stick
+    storage: 7,               // fixed estimate per drive
+    cpu_cooler: 10,           // pump/fan power draw
+    case_fan: "specs.tdp_watts",
+    rgb: "specs.tdp_watts",
+    motherboard: 75           // fixed baseline
+  },
+  overhead_multiplier: 1.15,
+  description: "Sum all component TDP values, multiply by 1.15x overhead for efficiency loss and transient spikes."
+};
+
+// ─────────────────────────────────────────────────────────────
+// KEY: templates
+// ─────────────────────────────────────────────────────────────
+// Pre-built PC configurations that auto-populate the canvas.
+// Each template lists component IDs from catalog_components.
+// ─────────────────────────────────────────────────────────────
+
+export const templates = [
+  {
+    id: "template-gaming",
+    name: "Gaming",
+    description: "High-FPS gaming build optimized for 1440p/4K gaming",
+    icon: "gamepad",
+    components: {
+      cpu: "cpu-intel-i9-14900k",
+      motherboard: "mobo-asus-rog-z790-eatx",
+      gpu: "gpu-nvidia-rtx4090",
+      ram: "ram-corsair-ddr5-32gb",
+      storage: "storage-samsung-990pro-2tb",
+      psu: "psu-corsair-rm1000x-atx",
+      case: "case-lianli-o11d-evo",
+      cpu_cooler: "cooler-arctic-lf2-360",
+      case_fan: "fan-noctua-nfa12x25",
+      keyboard: "kb-corsair-k70",
+      mouse: "mouse-logitech-gpro",
+      monitor: "monitor-lg-27gp850b"
+    }
+  },
+  {
+    id: "template-workstation",
+    name: "Workstation",
+    description: "Multi-threaded productivity build for content creation and development",
+    icon: "monitor",
+    components: {
+      cpu: "cpu-amd-r9-7950x",
+      motherboard: "mobo-msi-mag-b650-atx",
+      gpu: "gpu-amd-rx7900xtx",
+      ram: "ram-gskill-ddr5-64gb",
+      storage: "storage-samsung-990pro-2tb",
+      psu: "psu-corsair-rm1000x-atx",
+      case: "case-lianli-o11d-evo",
+      cpu_cooler: "cooler-noctua-nhd15",
+      case_fan: "fan-noctua-nfa12x25",
+      keyboard: "kb-keychron-q1",
+      mouse: "mouse-logitech-mx3s",
+      monitor: "monitor-dell-u2723qe"
+    }
+  },
+  {
+    id: "template-daily",
+    name: "Daily Use",
+    description: "Efficient everyday build for browsing, office work, and light multitasking",
+    icon: "coffee",
+    components: {
+      cpu: "cpu-amd-r5-7600",
+      motherboard: "mobo-gigabyte-b760m-matx",
+      gpu: "gpu-nvidia-rtx4060",
+      ram: "ram-kingston-ddr5-16gb",
+      storage: "storage-wd-sn770-1tb",
+      psu: "psu-evga-750-atx",
+      case: "case-nzxt-h5-flow",
+      cpu_cooler: "cooler-cm-hyper212",
+      case_fan: "fan-arctic-p12-5pack",
+      keyboard: "kb-keychron-q1",
+      mouse: "mouse-logitech-mx3s",
+      monitor: "monitor-dell-u2723qe"
+    }
+  }
+];
+
+// ─────────────────────────────────────────────────────────────
+// KEY: node_connection_map
+// ─────────────────────────────────────────────────────────────
+// Defines which node categories have which ports, and whether
+// each connection is mandatory or accessory.
+// ─────────────────────────────────────────────────────────────
+
+export const nodeConnectionMap = {
+  motherboard: {
+    ports: [
+      { id: "cpu", label: "CPU", type: "mandatory", direction: "input" },
+      { id: "ram", label: "RAM", type: "mandatory", direction: "input" },
+      { id: "gpu", label: "GPU", type: "mandatory", direction: "input" },
+      { id: "storage", label: "Storage", type: "mandatory", direction: "input" },
+      { id: "case", label: "Case", type: "mandatory", direction: "output" },
+      { id: "psu", label: "PSU", type: "mandatory", direction: "output" }
+    ]
+  },
+  cpu: {
+    ports: [
+      { id: "motherboard", label: "Motherboard", type: "mandatory", direction: "output" },
+      { id: "cpu_cooler", label: "CPU Cooler", type: "mandatory", direction: "input" }
+    ]
+  },
+  gpu: {
+    ports: [
+      { id: "motherboard", label: "Motherboard", type: "mandatory", direction: "output" }
+    ]
+  },
+  ram: {
+    ports: [
+      { id: "motherboard", label: "Motherboard", type: "mandatory", direction: "output" }
+    ]
+  },
+  storage: {
+    ports: [
+      { id: "motherboard", label: "Motherboard", type: "mandatory", direction: "output" }
+    ]
+  },
+  psu: {
+    ports: [
+      { id: "motherboard", label: "Motherboard", type: "mandatory", direction: "input" }
+    ]
+  },
+  case: {
+    ports: [
+      { id: "motherboard", label: "Motherboard", type: "mandatory", direction: "input" },
+      { id: "case_fan", label: "Case Fan", type: "accessory", direction: "input" },
+      { id: "rgb", label: "RGB", type: "accessory", direction: "input" }
+    ]
+  },
+  cpu_cooler: {
+    ports: [
+      { id: "cpu", label: "CPU", type: "mandatory", direction: "output" }
+    ]
+  },
+  case_fan: {
+    ports: [
+      { id: "case", label: "Case", type: "accessory", direction: "output" }
+    ]
+  },
+  rgb: {
+    ports: [
+      { id: "case", label: "Case", type: "accessory", direction: "output" }
+    ]
+  },
+  monitor: {
+    ports: [
+      { id: "gpu", label: "GPU", type: "accessory", direction: "input" }
+    ]
+  },
+  keyboard: {
+    ports: []
+  },
+  mouse: {
+    ports: []
+  }
+};

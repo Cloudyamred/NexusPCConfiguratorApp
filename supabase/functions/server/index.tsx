@@ -1,0 +1,425 @@
+import { Hono } from "npm:hono";
+import { cors } from "npm:hono/cors";
+import { logger } from "npm:hono/logger";
+import * as kv from "./kv_store.tsx";
+import {
+  catalogComponents,
+  compatibilityRules,
+  performanceWeights,
+  scoringBenchmarks,
+  powerEstimationRules,
+  templates,
+  nodeConnectionMap,
+} from "./seed_data.tsx";
+
+const app = new Hono();
+
+// Enable logger
+app.use('*', logger(console.log));
+
+// Enable CORS for all routes and methods
+app.use(
+  "/*",
+  cors({
+    origin: "*",
+    allowHeaders: ["Content-Type", "Authorization"],
+    allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    exposeHeaders: ["Content-Length"],
+    maxAge: 600,
+  }),
+);
+
+// Health check endpoint
+app.get("/make-server-6a3a96ed/health", (c) => {
+  return c.json({ status: "ok" });
+});
+
+// ─────────────────────────────────────────────────────────────
+// SEED ENDPOINT — Populates the KV store with all data
+// ─────────────────────────────────────────────────────────────
+app.post("/make-server-6a3a96ed/seed", async (c) => {
+  try {
+    await kv.mset(
+      [
+        "catalog_components",
+        "logic_compatibility_rules",
+        "logic_performance_weights",
+        "logic_scoring_benchmarks",
+        "power_estimation_rules",
+        "templates",
+        "node_connection_map",
+      ],
+      [
+        catalogComponents,
+        compatibilityRules,
+        performanceWeights,
+        scoringBenchmarks,
+        powerEstimationRules,
+        templates,
+        nodeConnectionMap,
+      ]
+    );
+    return c.json({ status: "ok", message: "All 7 keys seeded successfully", keys: [
+      "catalog_components",
+      "logic_compatibility_rules",
+      "logic_performance_weights",
+      "logic_scoring_benchmarks",
+      "power_estimation_rules",
+      "templates",
+      "node_connection_map",
+    ]});
+  } catch (error) {
+    console.log("Seed error:", error);
+    return c.json({ status: "error", message: `Seed failed: ${error}` }, 500);
+  }
+});
+
+// ─────────────────────────────────────────────────────────────
+// GET ALL DATA — Returns all keys in a single payload
+// ─────────────────────────────────────────────────────────────
+app.get("/make-server-6a3a96ed/data", async (c) => {
+  try {
+    const keys = [
+      "catalog_components",
+      "logic_compatibility_rules",
+      "logic_performance_weights",
+      "logic_scoring_benchmarks",
+      "power_estimation_rules",
+      "templates",
+      "node_connection_map",
+    ];
+    const values = await kv.mget(keys);
+    const result: Record<string, any> = {};
+    keys.forEach((k, i) => { result[k] = values[i] ?? null; });
+    return c.json({ status: "ok", data: result });
+  } catch (error) {
+    console.log("Data fetch error:", error);
+    return c.json({ status: "error", message: `Data fetch failed: ${error}` }, 500);
+  }
+});
+
+// ─────────────────────────────────────────────────────────────
+// GET COMPONENTS BY CATEGORY
+// e.g. /components?category=cpu
+// ─────────────────────────────────────────────────────────────
+app.get("/make-server-6a3a96ed/components", async (c) => {
+  try {
+    const category = c.req.query("category");
+    const allComponents = await kv.get("catalog_components");
+    if (!allComponents) {
+      return c.json({ status: "error", message: "Database not seeded. POST /seed first." }, 404);
+    }
+    if (category) {
+      const filtered = allComponents.filter((comp: any) => comp.category === category);
+      return c.json({ status: "ok", category, count: filtered.length, data: filtered });
+    }
+    return c.json({ status: "ok", count: allComponents.length, data: allComponents });
+  } catch (error) {
+    console.log("Components fetch error:", error);
+    return c.json({ status: "error", message: `Components fetch failed: ${error}` }, 500);
+  }
+});
+
+// ─────────────────────────────────────────────────────────────
+// GET SINGLE COMPONENT BY ID
+// ─────────────────────────────────────────────────────────────
+app.get("/make-server-6a3a96ed/components/:id", async (c) => {
+  try {
+    const id = c.req.param("id");
+    const allComponents = await kv.get("catalog_components");
+    if (!allComponents) {
+      return c.json({ status: "error", message: "Database not seeded." }, 404);
+    }
+    const component = allComponents.find((comp: any) => comp.id === id);
+    if (!component) {
+      return c.json({ status: "error", message: `Component '${id}' not found.` }, 404);
+    }
+    return c.json({ status: "ok", data: component });
+  } catch (error) {
+    console.log("Component fetch error:", error);
+    return c.json({ status: "error", message: `Component fetch failed: ${error}` }, 500);
+  }
+});
+
+// ─────────────────────────────────────────────────────────────
+// GET COMPATIBILITY RULES
+// Optionally filter by source or target category
+// ─────────────────────────────────────────────────────────────
+app.get("/make-server-6a3a96ed/rules", async (c) => {
+  try {
+    const source = c.req.query("source");
+    const target = c.req.query("target");
+    const allRules = await kv.get("logic_compatibility_rules");
+    if (!allRules) {
+      return c.json({ status: "error", message: "Database not seeded." }, 404);
+    }
+    let filtered = allRules;
+    if (source) {
+      filtered = filtered.filter((r: any) => r.source === source);
+    }
+    if (target) {
+      filtered = filtered.filter((r: any) => r.target === target);
+    }
+    return c.json({ status: "ok", count: filtered.length, data: filtered });
+  } catch (error) {
+    console.log("Rules fetch error:", error);
+    return c.json({ status: "error", message: `Rules fetch failed: ${error}` }, 500);
+  }
+});
+
+// ─────────────────────────────────────────────────────────────
+// GET TEMPLATES
+// ─────────────────────────────────────────────────────────────
+app.get("/make-server-6a3a96ed/templates", async (c) => {
+  try {
+    const allTemplates = await kv.get("templates");
+    if (!allTemplates) {
+      return c.json({ status: "error", message: "Database not seeded." }, 404);
+    }
+    return c.json({ status: "ok", data: allTemplates });
+  } catch (error) {
+    console.log("Templates fetch error:", error);
+    return c.json({ status: "error", message: `Templates fetch failed: ${error}` }, 500);
+  }
+});
+
+// ─────────────────────────────────────────────────────────────
+// GET NODE CONNECTION MAP
+// ─────────────────────────────────────────────────────────────
+app.get("/make-server-6a3a96ed/node-map", async (c) => {
+  try {
+    const map = await kv.get("node_connection_map");
+    if (!map) {
+      return c.json({ status: "error", message: "Database not seeded." }, 404);
+    }
+    return c.json({ status: "ok", data: map });
+  } catch (error) {
+    console.log("Node map fetch error:", error);
+    return c.json({ status: "error", message: `Node map fetch failed: ${error}` }, 500);
+  }
+});
+
+// ─────────────────────────────────────────────────────────────
+// POST CALCULATE — Accepts a build (component IDs) and returns
+// performance scores, power estimation, and total price.
+// ─────────────────────────────────────────────────────────────
+app.post("/make-server-6a3a96ed/calculate", async (c) => {
+  try {
+    const body = await c.req.json();
+    const componentIds: string[] = body.component_ids ?? [];
+
+    if (componentIds.length === 0) {
+      return c.json({ status: "ok", data: {
+        total_price_usd: 0,
+        total_wattage: 0,
+        estimated_voltage: 120,
+        performance: { gaming: 0, workstation: 0, daily: 0 },
+        big_score: 0,
+        compatibility_issues: []
+      }});
+    }
+
+    // Fetch all required data
+    const [allComponents, rules, weights, benchmarks, powerRules] = await kv.mget([
+      "catalog_components",
+      "logic_compatibility_rules",
+      "logic_performance_weights",
+      "logic_scoring_benchmarks",
+      "power_estimation_rules",
+    ]);
+
+    if (!allComponents) {
+      return c.json({ status: "error", message: "Database not seeded." }, 404);
+    }
+
+    // Resolve component IDs to full objects
+    const selectedComponents = componentIds
+      .map((id: string) => allComponents.find((c: any) => c.id === id))
+      .filter(Boolean);
+
+    // ── Total Price ──
+    const totalPrice = selectedComponents.reduce((sum: number, c: any) => sum + (c.price_usd ?? 0), 0);
+
+    // ── Total Wattage ──
+    const tdpFields = powerRules?.component_tdp_fields ?? {};
+    let totalWattage = 0;
+    for (const comp of selectedComponents) {
+      const field = tdpFields[comp.category];
+      if (typeof field === "number") {
+        totalWattage += field;
+      } else if (typeof field === "string") {
+        const keys = field.split(".");
+        let val = comp;
+        for (const k of keys) val = val?.[k];
+        totalWattage += (typeof val === "number" ? val : 0);
+      }
+    }
+    totalWattage = Math.round(totalWattage * (powerRules?.overhead_multiplier ?? 1.15));
+
+    // ── Voltage ──
+    const voltage = powerRules?.voltage_standard ?? 120;
+
+    // ── Performance Scores ──
+    const getComponentScore = (comp: any, category: string): number => {
+      const bench = benchmarks?.[category];
+      if (!bench) return 0;
+      let rawScore = 0;
+      const s = comp.specs;
+      switch (category) {
+        case "cpu":
+          rawScore = (s.cores ?? 0) * (s.boost_clock_ghz ?? 0);
+          break;
+        case "gpu":
+          rawScore = (s.vram_gb ?? 0) * (s.boost_clock_mhz ?? 0) / 100;
+          break;
+        case "ram":
+          rawScore = (s.capacity_gb ?? 0) * (s.speed_mhz ?? 0) / 1000;
+          break;
+        case "storage":
+          rawScore = (s.read_speed_mbps ?? 0) / 100;
+          break;
+        case "cpu_cooler":
+          rawScore = s.tdp_rating_watts ?? 0;
+          break;
+        default:
+          return 0;
+      }
+      const normalized = Math.min(100, Math.max(0,
+        ((rawScore - bench.min) / (bench.max - bench.min)) * 100
+      ));
+      return Math.round(normalized);
+    };
+
+    const categoryScores: Record<string, number> = {};
+    const categoryMap: Record<string, string> = { cpu_cooler: "cooling" };
+    for (const comp of selectedComponents) {
+      const cat = comp.category;
+      const scoreKey = categoryMap[cat] ?? cat;
+      const score = getComponentScore(comp, cat);
+      if (score > 0) {
+        categoryScores[scoreKey] = Math.max(categoryScores[scoreKey] ?? 0, score);
+      }
+    }
+
+    const performance: Record<string, number> = {};
+    for (const profile of ["gaming", "workstation", "daily"]) {
+      const w = weights?.[profile] ?? {};
+      let total = 0;
+      for (const [cat, weight] of Object.entries(w)) {
+        if (cat === "description") continue;
+        total += (categoryScores[cat] ?? 0) * (weight as number);
+      }
+      performance[profile] = Math.round(Math.min(100, Math.max(0, total)));
+    }
+
+    const bigScore = Math.round(
+      (performance.gaming + performance.workstation + performance.daily) / 3
+    );
+
+    // ── Compatibility Check ──
+    const compatibilityIssues: any[] = [];
+    const byCategory: Record<string, any[]> = {};
+    for (const comp of selectedComponents) {
+      if (!byCategory[comp.category]) byCategory[comp.category] = [];
+      byCategory[comp.category].push(comp);
+    }
+
+    const getNestedValue = (obj: any, path: string): any => {
+      return path.split(".").reduce((o, k) => o?.[k], obj);
+    };
+
+    if (rules) {
+      for (const rule of rules) {
+        if (rule.target === "_system") {
+          // Handle formula-based system rules
+          const psu = byCategory["psu"]?.[0];
+          const cpu = byCategory["cpu"]?.[0];
+          const gpu = byCategory["gpu"]?.[0];
+          if (psu && (cpu || gpu)) {
+            const cpuTdp = cpu?.specs?.tdp_watts ?? 0;
+            const gpuTdp = gpu?.specs?.tdp_watts ?? 0;
+            const requiredWattage = (cpuTdp + gpuTdp) * 1.25;
+            if (psu.specs.wattage < requiredWattage) {
+              compatibilityIssues.push({
+                rule_id: rule.id,
+                severity: rule.severity,
+                message: rule.message
+                  .replace("{source_value}", String(psu.specs.wattage))
+                  .replace("{target_value}", String(Math.round(requiredWattage)))
+              });
+            }
+          }
+          continue;
+        }
+
+        const sources = byCategory[rule.source] ?? [];
+        const targets = byCategory[rule.target] ?? [];
+
+        for (const src of sources) {
+          for (const tgt of targets) {
+            let srcVal: any;
+            let tgtVal: any;
+
+            if (rule.field_source === "_count") {
+              srcVal = sources.length;
+            } else {
+              srcVal = getNestedValue(src, rule.field_source);
+            }
+            tgtVal = getNestedValue(tgt, rule.field_target);
+
+            let pass = true;
+            switch (rule.type) {
+              case "exact_match":
+                pass = srcVal === tgtVal;
+                break;
+              case "range_check":
+                if (rule.operator === "<=") pass = srcVal <= tgtVal;
+                else if (rule.operator === ">=") pass = srcVal >= tgtVal;
+                break;
+              case "array_contains":
+                if (rule.operator === "contains") pass = Array.isArray(srcVal) && srcVal.includes(tgtVal);
+                else if (rule.operator === "in") pass = Array.isArray(tgtVal) && tgtVal.includes(srcVal);
+                break;
+            }
+
+            if (!pass) {
+              compatibilityIssues.push({
+                rule_id: rule.id,
+                severity: rule.severity,
+                source_component: src.id,
+                target_component: tgt.id,
+                message: rule.message
+                  .replace("{source_value}", String(srcVal))
+                  .replace("{target_value}", String(tgtVal))
+              });
+            }
+          }
+        }
+      }
+    }
+
+    return c.json({
+      status: "ok",
+      data: {
+        total_price_usd: totalPrice,
+        total_wattage: totalWattage,
+        estimated_voltage: voltage,
+        performance,
+        big_score: bigScore,
+        compatibility_issues: compatibilityIssues,
+        resolved_components: selectedComponents.map((c: any) => ({
+          id: c.id,
+          category: c.category,
+          name: c.name,
+          brand: c.brand,
+          price_usd: c.price_usd,
+        }))
+      }
+    });
+  } catch (error) {
+    console.log("Calculate error:", error);
+    return c.json({ status: "error", message: `Calculation failed: ${error}` }, 500);
+  }
+});
+
+Deno.serve(app.fetch);
