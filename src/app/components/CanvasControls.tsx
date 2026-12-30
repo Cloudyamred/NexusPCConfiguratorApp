@@ -1,7 +1,7 @@
 import { memo } from "react";
 import {
   Maximize2, Keyboard, Undo2, Redo2, Save, FolderOpen,
-  Trash2, X as XIcon, Plus, LayoutGrid,
+  Trash2, X as XIcon, Plus, LayoutGrid, PackageOpen,
 } from "lucide-react";
 
 interface SavedBuild {
@@ -162,6 +162,20 @@ export const CanvasControls = memo(function CanvasControls({
           <span className="hidden sm:inline">Add Component</span>
           <span className="sm:hidden">Add</span>
         </button>
+
+        {/* Divider — desktop only */}
+        <div className="hidden md:block w-px h-4" style={{ background: "var(--nx-border)" }} />
+
+        {/* Download source */}
+        <a
+          href="/download"
+          className="hidden md:flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-semibold transition-colors hover:brightness-110"
+          style={{ background: "rgba(229,89,56,0.12)", color: "#e8644a" }}
+          title="Download project source"
+        >
+          <PackageOpen className="w-3.5 h-3.5" />
+          Download
+        </a>
       </div>
 
       {/* Shortcuts popup */}

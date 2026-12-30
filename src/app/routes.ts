@@ -24,6 +24,11 @@ export const router = createBrowserRouter([
       },
 
       {
+        path: "download",
+        lazy: () => import("./components/DownloadPage").then((m) => ({ Component: m.default })),
+      },
+
+      {
         path: "*",
         lazy: () => import("./components/NotFound").then((m) => ({ Component: m.default })),
       },
