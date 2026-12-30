@@ -21,9 +21,9 @@ function AppLoader({ children }: { children: React.ReactNode }) {
         const res = await fetchAllData();
         if (res.status === "ok" && res.data) {
           updateStore({
-            components: res.data.catalog_components ?? [],
-            templates: res.data.templates ?? [],
-            rules: res.data.logic_compatibility_rules ?? [],
+            components: Array.isArray(res.data.catalog_components) ? res.data.catalog_components : [],
+            templates: Array.isArray(res.data.templates) ? res.data.templates : [],
+            rules: Array.isArray(res.data.logic_compatibility_rules) ? res.data.logic_compatibility_rules : [],
             nodeMap: res.data.node_connection_map ?? {},
             seeded: true,
           });

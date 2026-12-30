@@ -88,9 +88,13 @@ app.get("/make-server-6a3a96ed/data", async (c) => {
       "templates",
       "node_connection_map",
     ];
-    const values = await kv.mget(keys);
+    // Use individual gets to avoid mget ordering issues
     const result: Record<string, any> = {};
-    keys.forEach((k, i) => { result[k] = values[i] ?? null; });
+    await Promise.all(
+      keys.map(async (k) => {
+        result[k] = (await kv.get(k)) ?? null;
+      })
+    );
     return c.json({ status: "ok", data: result });
   } catch (error) {
     console.log("Data fetch error:", error);
@@ -183,7 +187,7 @@ app.get("/make-server-6a3a96ed/templates", async (c) => {
   }
 });
 
-// ─────────────────────────────────────────────────────────────
+// ─────────────────────────��───────────────────────────────────
 // GET NODE CONNECTION MAP
 // ─────────────────────────────────────────────────────────────
 app.get("/make-server-6a3a96ed/node-map", async (c) => {

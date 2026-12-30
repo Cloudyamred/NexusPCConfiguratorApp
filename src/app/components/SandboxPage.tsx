@@ -526,6 +526,10 @@ export function SandboxPage() {
   // ── Load template ──
   const handleLoadTemplate = useCallback(
     (templateId: string) => {
+      if (!Array.isArray(templates)) {
+        console.log("Templates not loaded yet or invalid format:", typeof templates, templates);
+        return;
+      }
       const template = templates.find((t) => t.id === templateId);
       if (!template) {
         console.log("Template not found:", templateId, "Available:", templates.map(t => t.id));
