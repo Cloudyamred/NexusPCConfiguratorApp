@@ -1,4 +1,5 @@
 import { createBrowserRouter, redirect } from "react-router";
+import RootLayout from "./components/RootLayout";
 
 /**
  * Nexus PC — Route tree (React Router Data mode)
@@ -10,7 +11,8 @@ import { createBrowserRouter, redirect } from "react-router";
 export const router = createBrowserRouter([
   {
     path: "/",
-    lazy: () => import("./components/RootLayout").then((m) => ({ Component: m.default })),
+    Component: RootLayout,
+    HydrateFallback: () => null,
     children: [
       {
         index: true,
