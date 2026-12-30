@@ -350,35 +350,20 @@ export const MiniMap = memo(function MiniMap({
         </button>
       </div>
 
-      {/* ── Desktop: original bottom-right with tab toggle ── */}
+      {/* ── Desktop: bottom-right pill button + map expands above ── */}
       <div
-        className="hidden md:block absolute z-20 select-none"
+        className="hidden md:flex flex-col items-end absolute z-20 select-none"
         style={{
           right: dashboardOpen ? 316 : 16,
-          bottom: 16,
+          bottom: 24,
           transition: "right 0.3s ease",
         }}
       >
-        {/* Toggle tab */}
-        <button
-          onClick={() => setCollapsed((c) => !c)}
-          className="flex items-center gap-1 px-2 py-0.5 text-[9px] font-semibold tracking-wider uppercase rounded-t-md ml-auto"
-          style={{
-            background: "rgba(2,45,56,0.92)",
-            border: "1px solid var(--nx-border)",
-            borderBottom: "none",
-            color: "var(--nx-text-muted)",
-          }}
-        >
-          Mini-map
-          {collapsed ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-        </button>
-
-        {/* Map panel */}
+        {/* Map panel — expands upward */}
         {mapPanel ? (
           <div
             ref={mapRef}
-            className="rounded-lg overflow-hidden cursor-crosshair"
+            className="rounded-lg overflow-hidden cursor-crosshair mb-2"
             style={{
               width: MAP_W,
               height: MAP_H,
@@ -392,7 +377,28 @@ export const MiniMap = memo(function MiniMap({
           >
             {mapPanel}
           </div>
-        ) : emptyPanel}
+        ) : !collapsed ? (
+          <div className="mb-2">{emptyPanel}</div>
+        ) : null}
+
+        {/* Pill toggle — matches "add PC & template" height/style */}
+        <button
+          onClick={() => setCollapsed((c) => !c)}
+          className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold transition-all hover:brightness-110"
+          style={{
+            background: collapsed
+              ? "linear-gradient(180deg, #05404f, #022d38)"
+              : "linear-gradient(180deg, #1a9e8f, #0d7a6e)",
+            border: "1px solid var(--nx-border)",
+            boxShadow: "0 4px 16px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06)",
+            color: collapsed ? "var(--nx-text-secondary)" : "#fff",
+          }}
+          title={collapsed ? "Show Mini-map" : "Hide Mini-map"}
+        >
+          <Map className="w-4 h-4" />
+          Mini-map
+          {collapsed ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+        </button>
       </div>
     </>
   );
