@@ -110,7 +110,13 @@ function SubMenu({
           className="absolute left-full top-0 z-[60]"
           style={{ paddingLeft: 4 }}
         >
-          <div className="border rounded-lg shadow-2xl py-1 min-w-[160px]" style={{ background: "var(--nx-panel)", borderColor: "var(--nx-border)" }}>
+          <div className="border rounded-lg shadow-2xl py-1 min-w-[160px]"
+            style={{
+              background: "linear-gradient(180deg, #05404f, #022d38)",
+              border: "1px solid var(--nx-border)",
+              boxShadow: "0 8px 30px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)",
+            }}
+          >
             {item.children?.map((child) => (
               <button
                 key={child.label}
@@ -149,8 +155,14 @@ export function CanvasContextMenu({ x, y, onClose, onAddNode, onLoadTemplate }: 
 
       {/* Menu */}
       <div
-        className="fixed z-50 rounded-lg shadow-2xl py-1 min-w-[180px]"
-        style={{ left: clampedX, top: clampedY, background: "var(--nx-panel)", border: "1px solid var(--nx-border)" }}
+        className="fixed z-50 rounded-xl py-1 min-w-[180px]"
+        style={{
+          left: clampedX,
+          top: clampedY,
+          background: "linear-gradient(180deg, #05404f, #022d38)",
+          border: "1px solid var(--nx-border)",
+          boxShadow: "0 8px 30px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06)",
+        }}
         onMouseLeave={() => setOpenSubMenu(null)}
         onMouseDown={(e) => e.stopPropagation()}
       >

@@ -310,7 +310,7 @@ export const PCNode = memo(function PCNode({
   // Spring drop-bounce effect when drag ends
   useEffect(() => {
     if (wasDraggingRef.current && !isDragging && nodeRef.current) {
-      animate(nodeRef.current, { scale: [1.04, 1] }, { type: "spring", stiffness: 600, damping: 15 });
+      animate(nodeRef.current, { scale: [1.02, 1] }, { type: "spring", stiffness: 400, damping: 22 });
     }
     wasDraggingRef.current = !!isDragging;
   }, [isDragging]);
@@ -420,11 +420,23 @@ export const PCNode = memo(function PCNode({
           : { type: "spring", stiffness: 500, damping: 30, mass: 0.8 }
       }
     >
-      <div className="rounded-lg border border-[var(--nx-border)] bg-[var(--nx-panel)] shadow-xl overflow-visible">
+      <div
+        className="rounded-xl overflow-visible"
+        style={{
+          background: "linear-gradient(180deg, #05404f 0%, #022d38 100%)",
+          border: "1px solid var(--nx-border)",
+          boxShadow:
+            "0 6px 24px rgba(0,0,0,0.55), 0 1px 3px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.07), inset 0 -1px 0 rgba(0,0,0,0.25)",
+        }}
+      >
         {/* Header - draggable */}
         <div
-          className="flex items-center gap-2 px-3 py-3 border-b border-[var(--nx-border)] rounded-t-lg cursor-grab active:cursor-grabbing"
-          style={{ background: "rgba(16,24,40,0.4)" }}
+          className="flex items-center gap-2 px-3 py-3 rounded-t-xl cursor-grab active:cursor-grabbing"
+          style={{
+            background: "linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(0,0,0,0.15) 100%)",
+            borderBottom: "1px solid var(--nx-border)",
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.05)",
+          }}
           onMouseDown={(e) => {
             e.stopPropagation();
             onDragStart(id, e);
@@ -441,10 +453,20 @@ export const PCNode = memo(function PCNode({
         </div>
 
         {/* Body */}
-        <div className="px-3 py-2">
+        <div
+          className="px-3 py-2"
+          style={{ boxShadow: "inset 0 2px 6px rgba(0,0,0,0.2)" }}
+        >
           {/* Filter hint badge */}
           {filterHint && (
-            <div className="mb-1.5 px-2 py-0.5 rounded bg-teal-900/20 border border-teal-800/30 text-[9px] text-teal-400 truncate">
+            <div
+              className="mb-1.5 px-2 py-0.5 rounded text-[9px] truncate"
+              style={{
+                background: "rgba(0,128,128,0.12)",
+                border: "1px solid rgba(0,128,128,0.2)",
+                color: "var(--nx-accent-bright)",
+              }}
+            >
               Filtered: {filterHint} ({availableComponents.length})
             </div>
           )}
@@ -453,18 +475,29 @@ export const PCNode = memo(function PCNode({
           <div className="relative">
             <button
               onClick={(e) => { e.stopPropagation(); setDropdownOpen(!dropdownOpen); }}
-              className="w-full flex items-center justify-between px-2 py-1.5 rounded border border-gray-600 bg-gray-900/80 text-xs text-gray-300 hover:border-teal-600 transition-colors"
+              className="w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-xs transition-colors"
+              style={{
+                background: "rgba(0,0,0,0.25)",
+                border: "1px solid var(--nx-border)",
+                color: "var(--nx-text-secondary)",
+                boxShadow: "inset 0 1px 3px rgba(0,0,0,0.25), 0 1px 0 rgba(255,255,255,0.03)",
+              }}
             >
               <span className="truncate">{selectedComp ? selectedComp.name : "Select component..."}</span>
               <ChevronDown className="w-3 h-3 shrink-0 ml-1" />
             </button>
             {dropdownOpen && (
               <div
-                className="absolute top-full left-0 right-0 mt-1 bg-gray-900 border border-gray-700 rounded shadow-2xl max-h-48 overflow-y-auto"
-                style={{ zIndex: 100 }}
+                className="absolute top-full left-0 right-0 mt-1 rounded-lg max-h-48 overflow-y-auto"
+                style={{
+                  zIndex: 100,
+                  background: "linear-gradient(180deg, #05404f, #022d38)",
+                  border: "1px solid var(--nx-border)",
+                  boxShadow: "0 8px 30px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05)",
+                }}
               >
                 {availableComponents.length === 0 ? (
-                  <div className="px-3 py-2 text-xs text-gray-500">
+                  <div className="px-3 py-2 text-xs" style={{ color: "var(--nx-text-faint)" }}>
                     {baseComponents.length > 0
                       ? "No compatible components (check connections)"
                       : "No components available"}
@@ -474,12 +507,16 @@ export const PCNode = memo(function PCNode({
                     <button
                       key={comp.id}
                       onClick={(e) => { e.stopPropagation(); handleSelect(comp); }}
-                      className={`w-full text-left px-3 py-2 text-xs hover:bg-teal-900/40 transition-colors border-b border-gray-800 last:border-b-0 ${
-                        selectedComp?.id === comp.id ? "bg-teal-900/30" : ""
-                      }`}
+                      className="w-full text-left px-3 py-2 text-xs transition-colors"
+                      style={{
+                        borderBottom: "1px solid var(--nx-border)",
+                        background: selectedComp?.id === comp.id ? "rgba(0,128,128,0.15)" : "transparent",
+                      }}
+                      onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(0,128,128,0.15)"; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.background = selectedComp?.id === comp.id ? "rgba(0,128,128,0.15)" : "transparent"; }}
                     >
                       <div className="text-white font-medium">{comp.name}</div>
-                      <div className="text-gray-500 text-[10px]">{comp.brand} &middot; ${comp.price_usd}</div>
+                      <div className="text-[10px]" style={{ color: "var(--nx-text-faint)" }}>{comp.brand} &middot; ${comp.price_usd}</div>
                     </button>
                   ))
                 )}
@@ -489,22 +526,22 @@ export const PCNode = memo(function PCNode({
 
           {/* Expanded specs */}
           {selectedComp && (
-            <div className="mt-2 pt-2 border-t border-gray-700/50 space-y-1">
+            <div className="mt-2 pt-2 space-y-1" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
               <div className="flex justify-between text-[10px]">
-                <span className="text-gray-500">Brand</span>
-                <span className="text-gray-300">{selectedComp.brand}</span>
+                <span style={{ color: "var(--nx-text-faint)" }}>Brand</span>
+                <span style={{ color: "var(--nx-text-secondary)" }}>{selectedComp.brand}</span>
               </div>
               {Object.entries(selectedComp.specs).slice(0, 4).map(([key, val]) => (
                 <div key={key} className="flex justify-between text-[10px]">
-                  <span className="text-gray-500">{key.replace(/_/g, " ")}</span>
-                  <span className="text-gray-300 text-right max-w-[120px] truncate">
+                  <span style={{ color: "var(--nx-text-faint)" }}>{key.replace(/_/g, " ")}</span>
+                  <span className="text-right max-w-[120px] truncate" style={{ color: "var(--nx-text-secondary)" }}>
                     {typeof val === "boolean" ? (val ? "Yes" : "No") :
                      Array.isArray(val) ? val.join(", ") : String(val)}
                   </span>
                 </div>
               ))}
-              <div className="flex justify-between text-[10px] pt-1 border-t border-gray-700/30">
-                <span className="text-gray-500">Price</span>
+              <div className="flex justify-between text-[10px] pt-1" style={{ borderTop: "1px solid rgba(255,255,255,0.04)" }}>
+                <span style={{ color: "var(--nx-text-faint)" }}>Price</span>
                 <span className="text-emerald-400 font-semibold">${selectedComp.price_usd}</span>
               </div>
             </div>
@@ -538,9 +575,9 @@ export const PCNode = memo(function PCNode({
               className="w-3 h-3 rounded-full cursor-crosshair border-2 transition-all group-hover/port:scale-125"
               style={{
                 borderColor: color,
-                background: state === "green" ? color : "#1a1a2e",
+                background: state === "green" ? color : "#022d38",
                 borderStyle: state === "red-dash" || state === "blue-dash" ? "dashed" : "solid",
-                boxShadow: state === "red-pulse" ? `0 0 8px ${color}88` : state === "green" ? `0 0 6px ${color}88` : "none",
+                boxShadow: state === "red-pulse" ? `0 0 8px ${color}88` : state === "green" ? `0 0 6px ${color}88` : "inset 0 1px 2px rgba(0,0,0,0.3)",
                 animation: state === "red-pulse" ? "portPulse 1.5s ease-in-out infinite" : "none",
               }}
             />
@@ -571,9 +608,9 @@ export const PCNode = memo(function PCNode({
               className="w-3 h-3 rounded-full cursor-crosshair border-2 transition-all group-hover/port:scale-125"
               style={{
                 borderColor: color,
-                background: state === "green" ? color : "#1a1a2e",
+                background: state === "green" ? color : "#022d38",
                 borderStyle: state === "red-dash" || state === "blue-dash" ? "dashed" : "solid",
-                boxShadow: state === "red-pulse" ? `0 0 8px ${color}88` : state === "green" ? `0 0 6px ${color}88` : "none",
+                boxShadow: state === "red-pulse" ? `0 0 8px ${color}88` : state === "green" ? `0 0 6px ${color}88` : "inset 0 1px 2px rgba(0,0,0,0.3)",
                 animation: state === "red-pulse" ? "portPulse 1.5s ease-in-out infinite" : "none",
               }}
             />

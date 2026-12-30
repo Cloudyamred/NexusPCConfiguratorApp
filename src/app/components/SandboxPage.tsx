@@ -1315,7 +1315,7 @@ export function SandboxPage() {
               className="w-3.5 h-3.5 rounded-full cursor-crosshair border-2 transition-all flex items-center justify-center"
               style={{
                 borderColor: hasNetworkEdge ? "#22c55e" : "#3b82f6",
-                background: hasNetworkEdge ? "#22c55e" : "#1a1a2e",
+                background: hasNetworkEdge ? "#22c55e" : "#022d38",
                 boxShadow: hasNetworkEdge ? "0 0 6px #22c55e88" : "none",
               }}
               onMouseDown={(e) => handleGroupNetworkPortMouseDown(anchor, bounds.netPortX, bounds.netPortY, e)}
@@ -1516,15 +1516,15 @@ export function SandboxPage() {
       {/* Top-left controls */}
       <div className="absolute top-4 left-4 z-20 flex items-center gap-2 select-none">
         {/* Zoom indicator */}
-        <div className="rounded px-3 py-1.5 text-[10px]" style={{ background: "var(--nx-card)", border: "1px solid var(--nx-border)", color: "var(--nx-text-muted)" }}>
+        <div className="rounded-lg px-3 py-1.5 text-[10px]" style={{ background: "linear-gradient(180deg, #05404f, #022d38)", border: "1px solid var(--nx-border)", color: "var(--nx-text-muted)", boxShadow: "0 2px 8px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.05)" }}>
           {Math.round(zoom * 100)}%
         </div>
 
         {/* Fit to view button */}
         <button
           onClick={fitToView}
-          className="rounded px-2 py-1.5 transition-colors"
-          style={{ background: "var(--nx-card)", border: "1px solid var(--nx-border)", color: "var(--nx-text-muted)" }}
+          className="rounded-lg px-2 py-1.5 transition-colors"
+          style={{ background: "linear-gradient(180deg, #05404f, #022d38)", border: "1px solid var(--nx-border)", color: "var(--nx-text-muted)", boxShadow: "0 2px 8px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.05)" }}
           title="Fit to View (F)"
         >
           <Maximize2 className="w-3.5 h-3.5" />
@@ -1533,8 +1533,8 @@ export function SandboxPage() {
         {/* Shortcuts help toggle */}
         <button
           onClick={() => setShowShortcuts((s) => !s)}
-          className="rounded px-2 py-1.5 transition-colors"
-          style={{ background: "var(--nx-card)", border: "1px solid var(--nx-border)", color: "var(--nx-text-muted)" }}
+          className="rounded-lg px-2 py-1.5 transition-colors"
+          style={{ background: "linear-gradient(180deg, #05404f, #022d38)", border: "1px solid var(--nx-border)", color: "var(--nx-text-muted)", boxShadow: "0 2px 8px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.05)" }}
           title="Keyboard Shortcuts (?)"
         >
           <Keyboard className="w-3.5 h-3.5" />
@@ -1543,7 +1543,7 @@ export function SandboxPage() {
 
       {/* Shortcuts popup */}
       {showShortcuts && (
-        <div className="absolute top-14 left-4 z-30 rounded-lg shadow-2xl p-3 min-w-[200px] backdrop-blur-sm" style={{ background: "var(--nx-panel)", border: "1px solid var(--nx-border)" }}>
+        <div className="absolute top-14 left-4 z-30 rounded-xl p-3 min-w-[200px] backdrop-blur-sm" style={{ background: "linear-gradient(180deg, #05404f, #022d38)", border: "1px solid var(--nx-border)", boxShadow: "0 8px 30px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)" }}>
           <div className="text-[10px] font-bold uppercase tracking-wider mb-2" style={{ color: "var(--nx-accent-bright)" }}>Keyboard Shortcuts</div>
           <div className="space-y-1.5">
             {[

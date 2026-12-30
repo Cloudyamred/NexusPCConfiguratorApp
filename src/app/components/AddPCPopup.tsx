@@ -55,7 +55,11 @@ export function AddPCPopup({ onAddFormFactor, onLoadTemplate }: AddPCPopupProps)
             exit={{ opacity: 0, y: 20, scale: 0.9 }}
             transition={{ type: "spring", damping: 20, stiffness: 300 }}
             className="grid grid-cols-3 sm:flex sm:flex-row gap-2 p-3 rounded-xl border backdrop-blur-sm shadow-2xl w-full sm:w-auto max-w-[calc(100vw-2rem)] sm:max-w-none"
-            style={{ background: "var(--nx-panel)", borderColor: "var(--nx-border)" }}
+            style={{
+              background: "linear-gradient(180deg, #05404f, #022d38)",
+              borderColor: "var(--nx-border)",
+              boxShadow: "0 8px 30px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)",
+            }}
           >
             {cards.map((card, i) => (
               <motion.button

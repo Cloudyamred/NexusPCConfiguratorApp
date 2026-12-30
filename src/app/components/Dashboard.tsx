@@ -102,11 +102,22 @@ function BuildSection({ build, defaultOpen }: { build: BuildResult; defaultOpen:
   const catColor = CATEGORY_COLORS[build.category] || "#6b7280";
 
   return (
-    <div className="bg-[var(--nx-card)] border border-[var(--nx-border)] rounded-[10px] overflow-hidden">
+    <div
+      className="overflow-hidden"
+      style={{
+        background: "linear-gradient(180deg, #05404f, #022d38)",
+        border: "1px solid var(--nx-border)",
+        borderRadius: 10,
+        boxShadow: "0 4px 16px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.06), inset 0 -1px 0 rgba(0,0,0,0.2)",
+      }}
+    >
       {/* Build header */}
       <button
         onClick={() => setExpanded(!expanded)}
-        className="w-full flex items-center gap-2 px-3 py-2 hover:bg-[var(--nx-card-solid)]/40 transition-colors"
+        className="w-full flex items-center gap-2 px-3 py-2 transition-colors"
+        style={{ background: "linear-gradient(180deg, rgba(255,255,255,0.03), rgba(0,0,0,0.1))" }}
+        onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.04)"; }}
+        onMouseLeave={(e) => { e.currentTarget.style.background = "linear-gradient(180deg, rgba(255,255,255,0.03), rgba(0,0,0,0.1))"; }}
       >
         <div className="w-1.5 h-8 rounded-full" style={{ background: catColor }} />
         <div className="flex-1 text-left">
@@ -124,7 +135,7 @@ function BuildSection({ build, defaultOpen }: { build: BuildResult; defaultOpen:
       </button>
 
       {expanded && (
-        <div className="px-3 pb-3 space-y-3 border-t border-[var(--nx-border)]">
+        <div className="px-3 pb-3 space-y-3" style={{ borderTop: "1px solid var(--nx-border)", boxShadow: "inset 0 2px 6px rgba(0,0,0,0.15)" }}>
           {/* Big Score */}
           <div className="text-center pt-3">
             <div className="text-4xl font-black tabular-nums" style={{ color: "var(--nx-accent)" }}>
