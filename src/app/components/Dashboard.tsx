@@ -37,33 +37,49 @@ interface RichInfoPopoverProps {
 function RichInfoPopover({ children }: RichInfoPopoverProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+
+  // Recalculate position when opening
+  useEffect(() => {
+    if (!open || !btnRef.current) return;
+    const rect = btnRef.current.getBoundingClientRect();
+    setPos({
+      top: rect.bottom + 6,
+      right: window.innerWidth - rect.right,
+    });
+  }, [open]);
 
   // Close on outside click
   useEffect(() => {
     if (!open) return;
     function handler(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      if (ref.current && !ref.current.contains(e.target as Node) && btnRef.current && !btnRef.current.contains(e.target as Node)) setOpen(false);
     }
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, [open]);
 
   return (
-    <div ref={ref} className="group relative inline-flex shrink-0">
+    <>
       <button
+        ref={btnRef}
         onClick={() => setOpen((o) => !o)}
         onMouseEnter={() => setOpen(true)}
         onMouseLeave={() => setOpen(false)}
-        className="flex items-center justify-center transition-colors hover:opacity-80"
+        className="inline-flex items-center justify-center transition-colors hover:opacity-80 shrink-0"
         style={{ color: "var(--nx-text-dim)" }}
       >
         <Info className="w-3.5 h-3.5" />
       </button>
 
-      {open && (
+      {open && pos && (
         <div
-          className="absolute right-0 top-6 z-[60] rounded-xl overflow-hidden"
+          ref={ref}
+          className="fixed z-[200] rounded-xl"
           style={{
+            top: pos.top,
+            right: pos.right,
             width: 276,
             background: "linear-gradient(180deg, #05404f, #022d38)",
             border: "1px solid var(--nx-border)",
@@ -75,7 +91,7 @@ function RichInfoPopover({ children }: RichInfoPopoverProps) {
           {children}
         </div>
       )}
-    </div>
+    </>
   );
 }
 
@@ -164,7 +180,7 @@ function PerformanceBar({ label, value, color }: { label: string; value: number;
   return (
     <div className="space-y-1">
       <div className="flex justify-between text-[10px]">
-        <span className="text-[var(--nx-text-dim)]">{label}</span>
+        <span className="text-white">{label}</span>
         <span className="text-white font-mono">{value}%</span>
       </div>
       <div className="w-full bg-[var(--nx-card-solid)] rounded-full h-2 overflow-hidden">
@@ -255,9 +271,9 @@ function BuildSection({ build, defaultOpen }: { build: BuildResult; defaultOpen:
             {build.category && (
               <span style={{ color: catColor }}>{build.category}</span>
             )}
-            <span>Score: {r.big_score}</span>
+            <span><span className="text-amber-400">Power:</span> {r.total_wattage}W</span>
             <span>&middot;</span>
-            <span>${r.total_price_usd.toLocaleString()}</span>
+            <span className="text-emerald-400">${r.total_price_usd.toLocaleString()}</span>
           </div>
         </div>
         {expanded ? <ChevronUp className="w-3.5 h-3.5 text-[var(--nx-text-faint)]" /> : <ChevronDown className="w-3.5 h-3.5 text-[var(--nx-text-faint)]" />}
@@ -267,10 +283,10 @@ function BuildSection({ build, defaultOpen }: { build: BuildResult; defaultOpen:
         <div className="px-3 pb-3 space-y-3" style={{ borderTop: "1px solid var(--nx-border)", boxShadow: "inset 0 2px 6px rgba(0,0,0,0.15)" }}>
           {/* Big Score */}
           <div className="text-center pt-3">
-            <div className="text-4xl font-black tabular-nums" style={{ color: "var(--nx-accent)" }}>
+            <div className="text-4xl font-black tabular-nums text-white">
               {r.big_score}
             </div>
-            <div className="text-[9px] text-[var(--nx-text-faint)] uppercase tracking-widest mt-0.5">Score</div>
+            <div className="text-[9px] uppercase tracking-widest mt-0.5" style={{ color: "#5eead4" }}>Score</div>
           </div>
 
           {/* Performance bars */}
@@ -492,24 +508,19 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
             )}
           </div>
 
-          {/* Export */}
-          <div className="border rounded-[10px] p-3" style={{ background: "var(--nx-card)", borderColor: "var(--nx-border)" }}>
-            <div className="flex items-center gap-2 mb-3">
-              <Download className="w-4 h-4" style={{ color: "var(--nx-text-muted)" }} />
-              <span className="text-xs font-semibold text-white">Export</span>
-            </div>
-            <button
-              onClick={onExport}
-              data-tutorial="export-button"
-              className={`w-full py-2 rounded-lg text-xs font-semibold text-white transition-all hover:brightness-110${isExportHaloed ? " nexus-halo-outline" : ""}`}
-              style={{
-                background: "linear-gradient(180deg, #e8644a, #c44428)",
-                boxShadow: "0 3px 10px rgba(229,89,56,0.25), inset 0 1px 0 rgba(255,255,255,0.2), inset 0 -1px 0 rgba(0,0,0,0.2)",
-              }}
-            >
-              Save Build (.txt)
-            </button>
-          </div>
+          {/* Save Build — single button, no header */}
+          <button
+            onClick={onExport}
+            data-tutorial="export-button"
+            className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs font-semibold text-white transition-all hover:brightness-110${isExportHaloed ? " nexus-halo-outline" : ""}`}
+            style={{
+              background: "linear-gradient(180deg, #e8644a, #c44428)",
+              boxShadow: "0 3px 10px rgba(229,89,56,0.25), inset 0 1px 0 rgba(255,255,255,0.2), inset 0 -1px 0 rgba(0,0,0,0.2)",
+            }}
+          >
+            <Download className="w-4 h-4" />
+            Save Build
+          </button>
         </div>
 
         {/* Footer */}
