@@ -5,6 +5,7 @@ import { AddPCPopup } from "./AddPCPopup";
 import { CanvasContextMenu } from "./CanvasContextMenu";
 import { useStore, getComponentById } from "./store";
 import { calculateBuild } from "./api";
+import { exportBuildPdf } from "./exportPdf";
 import { Maximize2, Keyboard, GripHorizontal, Wifi, ChevronDown, Plus } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { WelcomeBanner } from "./WelcomeBanner";
@@ -1197,51 +1198,21 @@ export function SandboxPage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [fitToView]);
 
-  // ── Export ──
+  // ── Export (PDF) ──
   const handleExport = useCallback(() => {
     // Mark tutorial complete when user hits save on step 5
     if (showTutorial && tutorialStep === 5) {
       localStorage.setItem(TUTORIAL_STORAGE_KEY, "true");
       setShowTutorial(false);
     }
-    let txt = "=== Nexus PC Build Export ===\n";
-    txt += `Date: ${new Date().toLocaleString()}\n\n`;
 
-    // Export each build separately
-    buildResults.forEach((build, idx) => {
-      txt += `── ${build.name}${build.category ? ` (${build.category})` : ""} ──\n`;
-      txt += `Score: ${build.result.big_score}\n`;
-      txt += `Total Price: $${build.result.total_price_usd.toLocaleString()}\n`;
-      txt += `Est. Wattage: ${build.result.total_wattage}W\n`;
-      txt += `Gaming: ${build.result.performance.gaming}%\n`;
-      txt += `Workstation: ${build.result.performance.workstation}%\n`;
-      txt += `Daily Use: ${build.result.performance.daily}%\n`;
-      if (build.result.compatibility_issues.length > 0) {
-        txt += `Issues:\n`;
-        build.result.compatibility_issues.forEach((iss) => {
-          txt += `  [${iss.severity}] ${iss.message}\n`;
-        });
-      }
-      txt += "\n";
+    exportBuildPdf({
+      buildResults,
+      nodeComponentMap: { ...nodeComponentMapRef.current },
+      allComponents: components,
+      networkInfo,
     });
-
-    // List all components
-    txt += "── Components ──\n";
-    const compIds = Object.values(nodeComponentMapRef.current).filter(Boolean);
-    const selectedComps = compIds.map((id) => getComponentById(id)).filter(Boolean);
-    selectedComps.forEach((comp) => {
-      if (!comp) return;
-      txt += `[${comp.category.toUpperCase()}] ${comp.name} — $${comp.price_usd}\n`;
-    });
-
-    const blob = new Blob([txt], { type: "text/plain" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "nexus-pc-build.txt";
-    a.click();
-    URL.revokeObjectURL(url);
-  }, [buildResults, showTutorial, tutorialStep]);
+  }, [buildResults, showTutorial, tutorialStep, components, networkInfo]);
 
   // ── Group header drag start ──
   const handleGroupDragStart = useCallback((groupNodeIds: string[], e: React.MouseEvent) => {
