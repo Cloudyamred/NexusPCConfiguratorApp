@@ -257,6 +257,46 @@ const COMPARISON_COLORS = [
   "#00c3e8", "#f59e0b", "#a855f7", "#22c55e", "#ef4444", "#ec4899", "#06b6d4", "#84cc16",
 ];
 
+// ── 5-tier class system for radar axes (20/40/60/80/100) ──
+// Gaming: pure raw performance score
+function classifyGaming(rawScore: number): number {
+  if (rawScore >= 80) return 100;
+  if (rawScore >= 60) return 80;
+  if (rawScore >= 40) return 60;
+  if (rawScore >= 20) return 40;
+  return 20;
+}
+// Daily: power efficiency — lower wattage = better
+function classifyDaily(totalWattage: number): number {
+  if (totalWattage < 200) return 100;
+  if (totalWattage < 600) return 80;
+  if (totalWattage < 1000) return 60;
+  if (totalWattage < 1400) return 40;
+  return 20;
+}
+// Work: price-to-performance — higher workstation score per $1000 = better
+function classifyWork(rawWorkScore: number, totalPrice: number): number {
+  if (totalPrice <= 0) return 20;
+  const valuePer1k = (rawWorkScore / totalPrice) * 1000;
+  if (valuePer1k >= 12) return 100;
+  if (valuePer1k >= 8) return 80;
+  if (valuePer1k >= 5) return 60;
+  if (valuePer1k >= 2) return 40;
+  return 20;
+}
+// Combine all three into a classified performance object
+function classifyPerformance(
+  rawPerf: { gaming: number; workstation: number; daily: number },
+  totalWattage: number,
+  totalPrice: number,
+): { gaming: number; workstation: number; daily: number } {
+  return {
+    gaming: classifyGaming(rawPerf.gaming),
+    workstation: classifyWork(rawPerf.workstation, totalPrice),
+    daily: classifyDaily(totalWattage),
+  };
+}
+
 // ── Animated Score Ring (SVG) ──
 function ScoreRing({ score, size = 100 }: { score: number; size?: number }) {
   const strokeWidth = 7;
@@ -350,8 +390,11 @@ function PerformanceRadar({ performance, buildCategory }: { performance: { gamin
 function ComparisonCard({ builds }: { builds: BuildResult[] }) {
   const [expanded, setExpanded] = useState(true);
 
-  // Build merged radar data: each axis has one key per build
+  // Build merged radar data: each axis has one key per build (using classified values)
   const radarData = useMemo(() => {
+    const classifiedBuilds = builds.map((b) =>
+      classifyPerformance(b.result.performance, b.result.total_wattage, b.result.total_price_usd)
+    );
     const axes = [
       { axis: "Gaming", key: "gaming" as const },
       { axis: "Work", key: "workstation" as const },
@@ -359,8 +402,8 @@ function ComparisonCard({ builds }: { builds: BuildResult[] }) {
     ];
     return axes.map(({ axis, key }) => {
       const point: Record<string, any> = { axis };
-      builds.forEach((b, i) => {
-        point[`build_${i}`] = b.result.performance[key];
+      classifiedBuilds.forEach((cb, i) => {
+        point[`build_${i}`] = cb[key];
       });
       return point;
     });
@@ -588,6 +631,10 @@ function BuildSection({ build, defaultOpen }: { build: BuildResult; defaultOpen:
   const [expanded, setExpanded] = useState(defaultOpen);
   const r = build.result;
   const catColor = CATEGORY_COLORS[build.category] || "#6b7280";
+  const classified = useMemo(
+    () => classifyPerformance(r.performance, r.total_wattage, r.total_price_usd),
+    [r.performance, r.total_wattage, r.total_price_usd],
+  );
 
   return (
     <div
@@ -632,20 +679,20 @@ function BuildSection({ build, defaultOpen }: { build: BuildResult; defaultOpen:
           </div>
 
           {/* Radar chart — Gaming / Workstation / Daily */}
-          <PerformanceRadar performance={r.performance} buildCategory={build.category} />
+          <PerformanceRadar performance={classified} buildCategory={build.category} />
 
           {/* Performance value labels */}
           <div className="grid grid-cols-3 gap-1 text-center text-[9px] -mt-2">
             <div>
-              <div className="font-bold font-mono text-white">{r.performance.gaming}%</div>
+              <div className="font-bold font-mono text-white">{classified.gaming}</div>
               <div style={{ color: "#f59e0b" }}>Gaming</div>
             </div>
             <div>
-              <div className="font-bold font-mono text-white">{r.performance.workstation}%</div>
+              <div className="font-bold font-mono text-white">{classified.workstation}</div>
               <div style={{ color: "#8b5cf6" }}>Work</div>
             </div>
             <div>
-              <div className="font-bold font-mono text-white">{r.performance.daily}%</div>
+              <div className="font-bold font-mono text-white">{classified.daily}</div>
               <div style={{ color: "#14b8a6" }}>Daily</div>
             </div>
           </div>
