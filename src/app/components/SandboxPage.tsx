@@ -1,10 +1,11 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { PCNode, getNodePorts, NODE_WIDTH, NODE_HEADER_HEIGHT, type PCNodeState, type PortDef } from "./PCNode";
-import { Dashboard } from "./Dashboard";
+import { Dashboard, type NetworkInfo } from "./Dashboard";
 import { AddPCPopup } from "./AddPCPopup";
 import { CanvasContextMenu } from "./CanvasContextMenu";
 import { useStore, getComponentById, type CalculationResult } from "./store";
 import { calculateBuild } from "./api";
+import { Maximize2, Keyboard } from "lucide-react";
 
 // ── Edge type ──
 interface EdgeState {
@@ -13,7 +14,7 @@ interface EdgeState {
   sourcePortId: string;
   targetNodeId: string;
   targetPortId: string;
-  compatible: boolean | null; // null = unknown, true = green, false = red
+  compatible: boolean | null;
 }
 
 // ── Port position calculation ──
@@ -38,10 +39,61 @@ function getPortPosition(
   };
 }
 
+// ── Graph traversal: find all nodes connected to a given node ──
+function findConnectedGroup(startNodeId: string, edges: EdgeState[]): Set<string> {
+  const visited = new Set<string>();
+  const queue = [startNodeId];
+  while (queue.length > 0) {
+    const curr = queue.shift()!;
+    if (visited.has(curr)) continue;
+    visited.add(curr);
+    for (const edge of edges) {
+      if (edge.sourceNodeId === curr && !visited.has(edge.targetNodeId)) {
+        queue.push(edge.targetNodeId);
+      }
+      if (edge.targetNodeId === curr && !visited.has(edge.sourceNodeId)) {
+        queue.push(edge.sourceNodeId);
+      }
+    }
+  }
+  return visited;
+}
+
+// ── Find all connected groups (for rendering) ──
+function findAllGroups(nodes: PCNodeState[], edges: EdgeState[]): string[][] {
+  const visited = new Set<string>();
+  const groups: string[][] = [];
+  for (const node of nodes) {
+    if (visited.has(node.id)) continue;
+    const group = findConnectedGroup(node.id, edges);
+    group.forEach((id) => visited.add(id));
+    if (group.size > 1) groups.push([...group]);
+  }
+  return groups;
+}
+
 let nodeIdCounter = 0;
 function genId() {
   return `n${++nodeIdCounter}-${Date.now()}`;
 }
+
+// Group color palette (soft, transparent)
+const GROUP_COLORS = [
+  "rgba(0,128,128,0.06)",
+  "rgba(99,102,241,0.06)",
+  "rgba(245,158,11,0.06)",
+  "rgba(236,72,153,0.06)",
+  "rgba(34,197,94,0.06)",
+  "rgba(168,85,247,0.06)",
+];
+const GROUP_BORDER_COLORS = [
+  "rgba(0,128,128,0.2)",
+  "rgba(99,102,241,0.2)",
+  "rgba(245,158,11,0.2)",
+  "rgba(236,72,153,0.2)",
+  "rgba(34,197,94,0.2)",
+  "rgba(168,85,247,0.2)",
+];
 
 export function SandboxPage() {
   // ── Canvas state ──
@@ -52,10 +104,14 @@ export function SandboxPage() {
   const [dashboardOpen, setDashboardOpen] = useState(true);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [calcResult, setCalcResult] = useState<CalculationResult | null>(null);
+  const [showShortcuts, setShowShortcuts] = useState(false);
 
   // Drag state
   const draggingNodeRef = useRef<string | null>(null);
   const dragStartRef = useRef<{ mx: number; my: number; nx: number; ny: number }>({ mx: 0, my: 0, nx: 0, ny: 0 });
+
+  // Group drag state
+  const draggingGroupRef = useRef<{ nodes: { id: string; startX: number; startY: number }[] } | null>(null);
 
   // Pan state
   const panningRef = useRef(false);
@@ -75,6 +131,9 @@ export function SandboxPage() {
   const calcTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nodesRef = useRef<PCNodeState[]>([]);
   nodesRef.current = nodes;
+
+  const edgesRef = useRef<EdgeState[]>([]);
+  edgesRef.current = edges;
 
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
@@ -111,6 +170,31 @@ export function SandboxPage() {
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
 
+  // ── Determine iGPU status for motherboard nodes ──
+  const moboIgpuMap = useMemo(() => {
+    const map: Record<string, boolean> = {};
+    nodes.forEach((node) => {
+      if (node.category !== "motherboard") return;
+      // Find CPU connected to this motherboard via edges
+      const cpuEdge = edges.find(
+        (e) =>
+          (e.targetNodeId === node.id && e.targetPortId === "mobo-cpu") ||
+          (e.sourceNodeId === node.id && e.sourcePortId === "mobo-cpu")
+      );
+      if (cpuEdge) {
+        const cpuNodeId = cpuEdge.targetNodeId === node.id ? cpuEdge.sourceNodeId : cpuEdge.targetNodeId;
+        const cpuCompId = nodeComponentMapRef.current[cpuNodeId];
+        if (cpuCompId) {
+          const cpuComp = components.find((c) => c.id === cpuCompId);
+          if (cpuComp?.specs?.has_igpu === true) {
+            map[node.id] = true;
+          }
+        }
+      }
+    });
+    return map;
+  }, [nodes, edges, components]);
+
   // ── Port states (derived synchronously from edges + nodes, no setState loop) ──
   const portStates = useMemo(() => {
     const states: Record<string, Record<string, string>> = {};
@@ -120,7 +204,12 @@ export function SandboxPage() {
       states[node.id] = {};
       const ports = getNodePorts(node.category);
       ports.forEach((port) => {
-        states[node.id][port.id] = port.type === "mandatory" ? "red" : "blue";
+        let portType = port.type;
+        // iGPU override: if this is a motherboard with iGPU CPU, GPU port becomes accessory
+        if (node.category === "motherboard" && port.id === "mobo-gpu" && moboIgpuMap[node.id]) {
+          portType = "accessory";
+        }
+        states[node.id][port.id] = portType === "mandatory" ? "red" : "blue";
       });
     });
 
@@ -166,7 +255,54 @@ export function SandboxPage() {
     });
 
     return states;
-  }, [edges, nodes]);
+  }, [edges, nodes, moboIgpuMap]);
+
+  // ── Connected groups (for rendering group backgrounds) ──
+  const connectedGroups = useMemo(() => findAllGroups(nodes, edges), [nodes, edges]);
+
+  // ── Network info (for Dashboard) ──
+  const networkInfo = useMemo((): NetworkInfo | null => {
+    // Find router nodes with selected components
+    const routerNodes = nodes.filter(
+      (n) => n.category === "router" && nodeComponentMapRef.current[n.id]
+    );
+    if (routerNodes.length === 0) return null;
+
+    // Find the best router
+    let bestSpeed = 0;
+    let bestName: string | null = null;
+    routerNodes.forEach((rn) => {
+      const compId = nodeComponentMapRef.current[rn.id];
+      if (compId) {
+        const comp = components.find((c) => c.id === compId);
+        if (comp && comp.specs?.max_speed_mbps > bestSpeed) {
+          bestSpeed = comp.specs.max_speed_mbps;
+          bestName = comp.name;
+        }
+      }
+    });
+
+    // Count connected builds (case nodes connected to router via case-network -> router-devN)
+    let connectedBuilds = 0;
+    edges.forEach((edge) => {
+      const srcNode = nodes.find((n) => n.id === edge.sourceNodeId);
+      const tgtNode = nodes.find((n) => n.id === edge.targetNodeId);
+      if (
+        (srcNode?.category === "case" && tgtNode?.category === "router") ||
+        (srcNode?.category === "router" && tgtNode?.category === "case")
+      ) {
+        connectedBuilds++;
+      }
+    });
+
+    if (bestSpeed === 0) return null;
+
+    return {
+      maxSpeedMbps: bestSpeed,
+      connectedBuilds: Math.max(connectedBuilds, 1),
+      routerName: bestName,
+    };
+  }, [nodes, edges, components]);
 
   // ── Calculation ──
   const triggerCalculation = useCallback(() => {
@@ -272,6 +408,44 @@ export function SandboxPage() {
     },
     []
   );
+
+  // ── Fit to view ──
+  const fitToView = useCallback(() => {
+    const currentNodes = nodesRef.current;
+    if (currentNodes.length === 0) return;
+
+    const el = canvasRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+
+    // Calculate bounding box of all nodes
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    currentNodes.forEach((n) => {
+      const hasComp = !!n.selectedComponentId;
+      const nodeHeight = hasComp ? NODE_HEADER_HEIGHT + 180 + 20 : NODE_HEADER_HEIGHT + 80 + 20;
+      minX = Math.min(minX, n.x);
+      minY = Math.min(minY, n.y);
+      maxX = Math.max(maxX, n.x + NODE_WIDTH);
+      maxY = Math.max(maxY, n.y + nodeHeight);
+    });
+
+    const padding = 80;
+    const contentW = maxX - minX + padding * 2;
+    const contentH = maxY - minY + padding * 2;
+
+    const viewW = rect.width - (dashboardOpen ? 300 : 0);
+    const viewH = rect.height;
+
+    const newZoom = Math.min(1.5, Math.max(0.2, Math.min(viewW / contentW, viewH / contentH)));
+    const centerX = (minX + maxX) / 2;
+    const centerY = (minY + maxY) / 2;
+
+    setPanOffset({
+      x: viewW / 2 - centerX * newZoom,
+      y: viewH / 2 - centerY * newZoom,
+    });
+    setZoom(newZoom);
+  }, [dashboardOpen]);
 
   // ── Add form factor build ──
   const handleAddFormFactor = useCallback(
@@ -395,12 +569,22 @@ export function SandboxPage() {
     [templates, components, addNode, panOffset, zoom, triggerCalculation]
   );
 
-  // ── Node dragging ──
+  // ── Node dragging (with group support) ──
   const handleNodeDragStart = useCallback((nodeId: string, e: React.MouseEvent) => {
     draggingNodeRef.current = nodeId;
-    const node = nodesRef.current.find((n) => n.id === nodeId);
+    const currentNodes = nodesRef.current;
+    const currentEdges = edgesRef.current;
+    const node = currentNodes.find((n) => n.id === nodeId);
     if (node) {
       dragStartRef.current = { mx: e.clientX, my: e.clientY, nx: node.x, ny: node.y };
+
+      // Find connected group and store all start positions
+      const group = findConnectedGroup(nodeId, currentEdges);
+      const groupNodes = currentNodes
+        .filter((n) => group.has(n.id))
+        .map((n) => ({ id: n.id, startX: n.x, startY: n.y }));
+
+      draggingGroupRef.current = { nodes: groupNodes };
     }
   }, []);
 
@@ -442,7 +626,7 @@ export function SandboxPage() {
   // ── Mouse handlers ──
   const handleCanvasMouseDown = useCallback(
     (e: React.MouseEvent) => {
-      if (e.button === 2) return; // Right click handled by context
+      if (e.button === 2) return;
       if (contextMenu) { setContextMenu(null); return; }
 
       // Start panning
@@ -455,17 +639,21 @@ export function SandboxPage() {
 
   const handleCanvasMouseMove = useCallback(
     (e: React.MouseEvent) => {
-      // Node dragging
-      if (draggingNodeRef.current) {
+      // Node/group dragging
+      if (draggingNodeRef.current && draggingGroupRef.current) {
         const currentZoom = zoomRef.current;
         const dx = (e.clientX - dragStartRef.current.mx) / currentZoom;
         const dy = (e.clientY - dragStartRef.current.my) / currentZoom;
+        const groupNodes = draggingGroupRef.current.nodes;
+
         setNodes((prev) =>
-          prev.map((n) =>
-            n.id === draggingNodeRef.current
-              ? { ...n, x: dragStartRef.current.nx + dx, y: dragStartRef.current.ny + dy }
-              : n
-          )
+          prev.map((n) => {
+            const groupNode = groupNodes.find((g) => g.id === n.id);
+            if (groupNode) {
+              return { ...n, x: groupNode.startX + dx, y: groupNode.startY + dy };
+            }
+            return n;
+          })
         );
         return;
       }
@@ -492,6 +680,7 @@ export function SandboxPage() {
 
   const handleCanvasMouseUp = useCallback(() => {
     draggingNodeRef.current = null;
+    draggingGroupRef.current = null;
     panningRef.current = false;
     if (drawingEdge) setDrawingEdge(null);
   }, [drawingEdge]);
@@ -515,6 +704,51 @@ export function SandboxPage() {
     },
     [contextMenu, addNode]
   );
+
+  // ── Keyboard shortcuts ──
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Skip if user is typing in an input/select/dropdown
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      switch (e.key.toLowerCase()) {
+        case "f": // Fit to view
+          e.preventDefault();
+          fitToView();
+          break;
+        case "d": // Toggle dashboard
+          e.preventDefault();
+          setDashboardOpen((o) => !o);
+          break;
+        case "escape": // Close menus
+          setContextMenu(null);
+          setShowShortcuts(false);
+          break;
+        case "=":
+        case "+": // Zoom in
+          e.preventDefault();
+          setZoom((z) => Math.min(2, z * 1.15));
+          break;
+        case "-": // Zoom out
+          e.preventDefault();
+          setZoom((z) => Math.max(0.15, z * 0.85));
+          break;
+        case "0": // Reset zoom
+          if (e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            setZoom(1);
+          }
+          break;
+        case "?": // Toggle shortcuts
+          setShowShortcuts((s) => !s);
+          break;
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [fitToView]);
 
   // ── Export ──
   const handleExport = useCallback(() => {
@@ -556,6 +790,52 @@ export function SandboxPage() {
     a.click();
     URL.revokeObjectURL(url);
   }, [calcResult]);
+
+  // ── Render group backgrounds ──
+  function renderGroupBackgrounds() {
+    return connectedGroups.map((group, gi) => {
+      const groupNodes = group.map((id) => nodes.find((n) => n.id === id)).filter(Boolean) as PCNodeState[];
+      if (groupNodes.length < 2) return null;
+
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      groupNodes.forEach((n) => {
+        const hasComp = !!n.selectedComponentId;
+        const nodeHeight = hasComp ? NODE_HEADER_HEIGHT + 200 : NODE_HEADER_HEIGHT + 100;
+        minX = Math.min(minX, n.x);
+        minY = Math.min(minY, n.y);
+        maxX = Math.max(maxX, n.x + NODE_WIDTH);
+        maxY = Math.max(maxY, n.y + nodeHeight);
+      });
+
+      const pad = 30;
+      const colorIdx = gi % GROUP_COLORS.length;
+      return (
+        <div
+          key={`group-${gi}`}
+          className="absolute rounded-xl pointer-events-none"
+          style={{
+            left: minX - pad,
+            top: minY - pad,
+            width: maxX - minX + pad * 2,
+            height: maxY - minY + pad * 2,
+            background: GROUP_COLORS[colorIdx],
+            border: `1px solid ${GROUP_BORDER_COLORS[colorIdx]}`,
+            zIndex: 1,
+          }}
+        >
+          <div
+            className="absolute -top-4 left-3 text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded"
+            style={{
+              color: GROUP_BORDER_COLORS[colorIdx].replace("0.2", "0.7"),
+              background: GROUP_COLORS[colorIdx],
+            }}
+          >
+            Build {gi + 1}
+          </div>
+        </div>
+      );
+    });
+  }
 
   // ── Render edges as SVG ──
   function renderEdges() {
@@ -649,6 +929,9 @@ export function SandboxPage() {
           willChange: "transform",
         }}
       >
+        {/* Group backgrounds */}
+        {renderGroupBackgrounds()}
+
         {/* SVG edges */}
         <svg
           className="absolute top-0 left-0 pointer-events-none overflow-visible"
@@ -674,10 +957,55 @@ export function SandboxPage() {
         ))}
       </div>
 
-      {/* Zoom indicator */}
-      <div className="absolute top-4 left-4 bg-gray-900/80 border border-gray-700 rounded px-3 py-1.5 text-[10px] text-gray-400 z-20 select-none">
-        {Math.round(zoom * 100)}%
+      {/* Top-left controls */}
+      <div className="absolute top-4 left-4 z-20 flex items-center gap-2 select-none">
+        {/* Zoom indicator */}
+        <div className="bg-gray-900/80 border border-gray-700 rounded px-3 py-1.5 text-[10px] text-gray-400">
+          {Math.round(zoom * 100)}%
+        </div>
+
+        {/* Fit to view button */}
+        <button
+          onClick={fitToView}
+          className="bg-gray-900/80 border border-gray-700 rounded px-2 py-1.5 text-gray-400 hover:text-teal-400 hover:border-teal-700 transition-colors"
+          title="Fit to View (F)"
+        >
+          <Maximize2 className="w-3.5 h-3.5" />
+        </button>
+
+        {/* Shortcuts help toggle */}
+        <button
+          onClick={() => setShowShortcuts((s) => !s)}
+          className="bg-gray-900/80 border border-gray-700 rounded px-2 py-1.5 text-gray-400 hover:text-teal-400 hover:border-teal-700 transition-colors"
+          title="Keyboard Shortcuts (?)"
+        >
+          <Keyboard className="w-3.5 h-3.5" />
+        </button>
       </div>
+
+      {/* Shortcuts popup */}
+      {showShortcuts && (
+        <div className="absolute top-14 left-4 z-30 bg-[#1a1a2e]/95 border border-gray-700 rounded-lg shadow-2xl p-3 min-w-[200px] backdrop-blur-sm">
+          <div className="text-[10px] font-bold text-teal-400 uppercase tracking-wider mb-2">Keyboard Shortcuts</div>
+          <div className="space-y-1.5">
+            {[
+              ["F", "Fit to View"],
+              ["D", "Toggle Dashboard"],
+              ["+ / -", "Zoom In / Out"],
+              ["Ctrl+0", "Reset Zoom"],
+              ["?", "Toggle Shortcuts"],
+              ["Esc", "Close Menu"],
+              ["Scroll", "Zoom at Cursor"],
+              ["Drag", "Pan Canvas"],
+            ].map(([key, desc]) => (
+              <div key={key} className="flex justify-between gap-4 text-[10px]">
+                <kbd className="bg-gray-800 border border-gray-600 rounded px-1.5 py-0.5 text-gray-300 font-mono text-[9px]">{key}</kbd>
+                <span className="text-gray-500">{desc}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Context menu */}
       {contextMenu && (
@@ -702,6 +1030,7 @@ export function SandboxPage() {
         onToggle={() => setDashboardOpen((o) => !o)}
         calcResult={calcResult}
         onExport={handleExport}
+        networkInfo={networkInfo}
       />
     </div>
   );

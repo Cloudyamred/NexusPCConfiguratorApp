@@ -11,7 +11,7 @@
 // ─────────────────────────────────────────────────────────────
 // A flat array of component objects. Each object has:
 //   - id:        unique string identifier (category-brand-model)
-//   - category:  enum for filtering ("cpu"|"motherboard"|"gpu"|"ram"|"storage"|"psu"|"case"|"cpu_cooler"|"case_fan"|"rgb"|"monitor"|"keyboard"|"mouse")
+//   - category:  enum for filtering ("cpu"|"motherboard"|"gpu"|"ram"|"storage"|"psu"|"case"|"cpu_cooler"|"case_fan"|"rgb"|"monitor"|"keyboard"|"mouse"|"router")
 //   - name:      human-readable product name
 //   - brand:     manufacturer
 //   - price_usd: number
@@ -106,7 +106,139 @@ export const catalogComponents = [
     tags: ["daily", "gaming", "budget"]
   },
 
+  // ── CPUs with iGPU (APUs) ──────────────────────────────────
+  {
+    id: "cpu-amd-r5-5600g",
+    category: "cpu",
+    name: "AMD Ryzen 5 5600G",
+    brand: "AMD",
+    price_usd: 129,
+    specs: {
+      socket: "AM4",
+      cores: 6,
+      threads: 12,
+      base_clock_ghz: 3.9,
+      boost_clock_ghz: 4.4,
+      tdp_watts: 65,
+      max_tdp_watts: 65,
+      has_igpu: true,
+      igpu_name: "AMD Radeon Vega 7",
+      memory_type: "DDR4",
+      pcie_gen: 3
+    },
+    tags: ["daily", "budget", "igpu"]
+  },
+  {
+    id: "cpu-amd-r5-8600g",
+    category: "cpu",
+    name: "AMD Ryzen 5 8600G",
+    brand: "AMD",
+    price_usd: 229,
+    specs: {
+      socket: "AM5",
+      cores: 6,
+      threads: 12,
+      base_clock_ghz: 4.3,
+      boost_clock_ghz: 5.0,
+      tdp_watts: 65,
+      max_tdp_watts: 65,
+      has_igpu: true,
+      igpu_name: "AMD Radeon 760M",
+      memory_type: "DDR5",
+      pcie_gen: 4
+    },
+    tags: ["gaming", "daily", "mid-range", "igpu"]
+  },
+  {
+    id: "cpu-intel-i7-14700k",
+    category: "cpu",
+    name: "Intel Core i7-14700K",
+    brand: "Intel",
+    price_usd: 399,
+    specs: {
+      socket: "LGA1700",
+      cores: 20,
+      threads: 28,
+      base_clock_ghz: 3.4,
+      boost_clock_ghz: 5.6,
+      tdp_watts: 125,
+      max_tdp_watts: 253,
+      has_igpu: true,
+      igpu_name: "Intel UHD 770",
+      memory_type: "DDR5",
+      pcie_gen: 5
+    },
+    tags: ["gaming", "workstation", "high-end"]
+  },
+  {
+    id: "cpu-amd-r5-5600x",
+    category: "cpu",
+    name: "AMD Ryzen 5 5600X",
+    brand: "AMD",
+    price_usd: 159,
+    specs: {
+      socket: "AM4",
+      cores: 6,
+      threads: 12,
+      base_clock_ghz: 3.7,
+      boost_clock_ghz: 4.6,
+      tdp_watts: 65,
+      max_tdp_watts: 65,
+      has_igpu: false,
+      igpu_name: null,
+      memory_type: "DDR4",
+      pcie_gen: 4
+    },
+    tags: ["gaming", "daily", "mid-range"]
+  },
+
   // ── Motherboards ───────────────────────────────────────────
+  {
+    id: "mobo-asus-b550f-atx",
+    category: "motherboard",
+    name: "ASUS ROG Strix B550-F Gaming WiFi II",
+    brand: "ASUS",
+    price_usd: 189,
+    specs: {
+      socket: "AM4",
+      form_factor: "ATX",
+      chipset: "B550",
+      ram_slots: 4,
+      max_ram_gb: 128,
+      memory_type: "DDR4",
+      m2_slots: 2,
+      pcie_x16_slots: 2,
+      pcie_gen: 4,
+      usb_ports: 8,
+      has_wifi: true,
+      has_bluetooth: true,
+      audio_codec: "ALC1220"
+    },
+    tags: ["gaming", "daily", "mid-range"]
+  },
+  {
+    id: "mobo-msi-b550m-matx",
+    category: "motherboard",
+    name: "MSI MAG B550M MORTAR WiFi",
+    brand: "MSI",
+    price_usd: 139,
+    specs: {
+      socket: "AM4",
+      form_factor: "M-ATX",
+      chipset: "B550",
+      ram_slots: 4,
+      max_ram_gb: 128,
+      memory_type: "DDR4",
+      m2_slots: 2,
+      pcie_x16_slots: 1,
+      pcie_gen: 4,
+      usb_ports: 6,
+      has_wifi: true,
+      has_bluetooth: true,
+      audio_codec: "ALC1200"
+    },
+    tags: ["daily", "budget"]
+  },
   {
     id: "mobo-asus-rog-z790-eatx",
     category: "motherboard",
@@ -362,6 +494,42 @@ export const catalogComponents = [
     tags: ["daily", "budget"]
   },
 
+  // ── RAM (DDR4 for AM4 builds) ──────────────────────────────
+  {
+    id: "ram-corsair-ddr4-16gb",
+    category: "ram",
+    name: "Corsair Vengeance LPX DDR4-3200 16GB (2x8GB)",
+    brand: "Corsair",
+    price_usd: 39,
+    specs: {
+      type: "DDR4",
+      capacity_gb: 16,
+      sticks: 2,
+      speed_mhz: 3200,
+      latency: "CL16",
+      voltage: 1.35,
+      height_mm: 34
+    },
+    tags: ["daily", "budget"]
+  },
+  {
+    id: "ram-gskill-ddr4-32gb",
+    category: "ram",
+    name: "G.Skill Ripjaws V DDR4-3600 32GB (2x16GB)",
+    brand: "G.Skill",
+    price_usd: 69,
+    specs: {
+      type: "DDR4",
+      capacity_gb: 32,
+      sticks: 2,
+      speed_mhz: 3600,
+      latency: "CL18",
+      voltage: 1.35,
+      height_mm: 42
+    },
+    tags: ["gaming", "daily", "mid-range"]
+  },
+
   // ── Storage ────────────────────────────────────────────────
   {
     id: "storage-samsung-990pro-2tb",
@@ -562,7 +730,7 @@ export const catalogComponents = [
       height_mm: 165,
       tdp_rating_watts: 250,
       fan_size_mm: 150,
-      supported_sockets: ["LGA1700", "AM5"],
+      supported_sockets: ["LGA1700", "AM4", "AM5"],
       noise_dba: 24.6
     },
     tags: ["gaming", "workstation", "high-end"]
@@ -579,7 +747,7 @@ export const catalogComponents = [
       height_mm: 53,
       tdp_rating_watts: 350,
       fan_size_mm: 120,
-      supported_sockets: ["LGA1700", "AM5"],
+      supported_sockets: ["LGA1700", "AM4", "AM5"],
       noise_dba: 22.5
     },
     tags: ["gaming", "workstation", "high-end"]
@@ -595,7 +763,7 @@ export const catalogComponents = [
       height_mm: 158,
       tdp_rating_watts: 150,
       fan_size_mm: 120,
-      supported_sockets: ["LGA1700", "AM5"],
+      supported_sockets: ["LGA1700", "AM4", "AM5"],
       noise_dba: 26
     },
     tags: ["daily", "mid-range"]
@@ -764,6 +932,76 @@ export const catalogComponents = [
       buttons: 7
     },
     tags: ["workstation", "daily"]
+  },
+
+  // ── Routers / WiFi ─────────────────────────────────────────
+  {
+    id: "router-tplink-ax73",
+    category: "router",
+    name: "TP-Link Archer AX73",
+    brand: "TP-Link",
+    price_usd: 149,
+    specs: {
+      wifi_standard: "WiFi 6",
+      max_speed_mbps: 5400,
+      frequency_bands: ["2.4GHz", "5GHz"],
+      ethernet_ports: 4,
+      usb_ports: 1,
+      range_sqft: 2500,
+      tdp_watts: 12
+    },
+    tags: ["daily", "mid-range"]
+  },
+  {
+    id: "router-asus-ax86u",
+    category: "router",
+    name: "ASUS RT-AX86U Pro",
+    brand: "ASUS",
+    price_usd: 249,
+    specs: {
+      wifi_standard: "WiFi 6",
+      max_speed_mbps: 5700,
+      frequency_bands: ["2.4GHz", "5GHz"],
+      ethernet_ports: 5,
+      usb_ports: 2,
+      range_sqft: 3000,
+      tdp_watts: 15
+    },
+    tags: ["gaming", "high-end"]
+  },
+  {
+    id: "router-netgear-rax50",
+    category: "router",
+    name: "Netgear Nighthawk RAX50",
+    brand: "Netgear",
+    price_usd: 199,
+    specs: {
+      wifi_standard: "WiFi 6",
+      max_speed_mbps: 5400,
+      frequency_bands: ["2.4GHz", "5GHz"],
+      ethernet_ports: 4,
+      usb_ports: 1,
+      range_sqft: 2500,
+      tdp_watts: 14
+    },
+    tags: ["daily", "gaming"]
+  },
+  {
+    id: "router-tplink-ax21",
+    category: "router",
+    name: "TP-Link Archer AX21",
+    brand: "TP-Link",
+    price_usd: 69,
+    specs: {
+      wifi_standard: "WiFi 6",
+      max_speed_mbps: 1800,
+      frequency_bands: ["2.4GHz", "5GHz"],
+      ethernet_ports: 4,
+      usb_ports: 0,
+      range_sqft: 2000,
+      tdp_watts: 10
+    },
+    tags: ["daily", "budget"]
   }
 ];
 
@@ -1161,7 +1399,8 @@ export const nodeConnectionMap = {
     ports: [
       { id: "motherboard", label: "Motherboard", type: "mandatory", direction: "input" },
       { id: "case_fan", label: "Case Fan", type: "accessory", direction: "input" },
-      { id: "rgb", label: "RGB", type: "accessory", direction: "input" }
+      { id: "rgb", label: "RGB", type: "accessory", direction: "input" },
+      { id: "network", label: "Network", type: "accessory", direction: "output" }
     ]
   },
   cpu_cooler: {
@@ -1189,5 +1428,13 @@ export const nodeConnectionMap = {
   },
   mouse: {
     ports: []
+  },
+  router: {
+    ports: [
+      { id: "device1", label: "Device 1", type: "accessory", direction: "input" },
+      { id: "device2", label: "Device 2", type: "accessory", direction: "input" },
+      { id: "device3", label: "Device 3", type: "accessory", direction: "input" },
+      { id: "device4", label: "Device 4", type: "accessory", direction: "input" }
+    ]
   }
 };

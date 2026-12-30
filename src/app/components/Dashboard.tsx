@@ -1,15 +1,22 @@
-import { memo, useCallback } from "react";
+import { memo } from "react";
 import {
   Info, Zap, DollarSign, Download, BarChart3,
-  ChevronRight, ChevronLeft, Gauge,
+  ChevronRight, ChevronLeft, Gauge, Wifi,
 } from "lucide-react";
 import type { CalculationResult } from "./store";
+
+export interface NetworkInfo {
+  maxSpeedMbps: number;
+  connectedBuilds: number;
+  routerName: string | null;
+}
 
 interface DashboardProps {
   open: boolean;
   onToggle: () => void;
   calcResult: CalculationResult | null;
   onExport: () => void;
+  networkInfo?: NetworkInfo | null;
 }
 
 function InfoTooltip({ text }: { text: string }) {
@@ -40,7 +47,42 @@ function PerformanceBar({ label, value, color }: { label: string; value: number;
   );
 }
 
-export const Dashboard = memo(function Dashboard({ open, onToggle, calcResult, onExport }: DashboardProps) {
+// Internet speed tier bars
+const speedTiers = [
+  { label: "4K Streaming", minMbps: 201, maxMbps: 1000, color: "#22c55e", icon: "4K" },
+  { label: "Heavy Work", minMbps: 51, maxMbps: 200, color: "#f59e0b", icon: "HW" },
+  { label: "Light Work", minMbps: 0, maxMbps: 50, color: "#3b82f6", icon: "LW" },
+];
+
+function SpeedTierBar({ label, minMbps, maxMbps, color, active, perBuildSpeed }: {
+  label: string; minMbps: number; maxMbps: number; color: string; active: boolean; perBuildSpeed: number;
+}) {
+  const fillPercent = active
+    ? Math.min(100, Math.max(0, ((perBuildSpeed - minMbps) / (maxMbps - minMbps)) * 100))
+    : 0;
+  return (
+    <div className="space-y-1">
+      <div className="flex justify-between text-[10px]">
+        <span className={active ? "text-gray-300" : "text-gray-600"}>{label}</span>
+        <span className={`font-mono ${active ? "text-white" : "text-gray-600"}`}>
+          {minMbps > 0 ? `${minMbps}-${maxMbps}` : `<${maxMbps}`} Mbps
+        </span>
+      </div>
+      <div className="w-full bg-gray-800 rounded-full h-2 overflow-hidden">
+        <div
+          className="h-full rounded-full transition-all duration-700 ease-out"
+          style={{
+            width: active ? `${Math.max(fillPercent, 15)}%` : "0%",
+            background: color,
+            opacity: active ? 1 : 0.2,
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+export const Dashboard = memo(function Dashboard({ open, onToggle, calcResult, onExport, networkInfo }: DashboardProps) {
   const r = calcResult ?? {
     total_price_usd: 0,
     total_wattage: 0,
@@ -50,13 +92,17 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, calcResult, o
     compatibility_issues: [],
   };
 
+  const perBuildSpeed = networkInfo && networkInfo.connectedBuilds > 0
+    ? Math.round(networkInfo.maxSpeedMbps / networkInfo.connectedBuilds)
+    : 0;
+
   return (
     <>
       {/* Toggle button */}
       <button
         onClick={onToggle}
         className="absolute top-4 right-4 z-30 bg-gray-800 border border-gray-700 rounded-lg p-2 hover:bg-gray-700 transition-colors"
-        title={open ? "Hide Dashboard" : "Show Dashboard"}
+        title={open ? "Hide Dashboard (D)" : "Show Dashboard (D)"}
       >
         {open ? <ChevronRight className="w-4 h-4 text-gray-400" /> : <ChevronLeft className="w-4 h-4 text-gray-400" />}
       </button>
@@ -74,7 +120,7 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, calcResult, o
             Dashboard
           </h2>
 
-          {/* ── Performance Calculator ────────────────── */}
+          {/* Performance Calculator */}
           <div className="bg-gray-900/60 border border-gray-800 rounded-lg p-3">
             <div className="flex items-center gap-2 mb-3">
               <BarChart3 className="w-4 h-4 text-teal-400" />
@@ -101,7 +147,7 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, calcResult, o
             </div>
           </div>
 
-          {/* ── Power Calculator ──────────────────────── */}
+          {/* Power Calculator */}
           <div className="bg-gray-900/60 border border-gray-800 rounded-lg p-3">
             <div className="flex items-center gap-2 mb-3">
               <Zap className="w-4 h-4 text-amber-400" />
@@ -121,7 +167,7 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, calcResult, o
             </div>
           </div>
 
-          {/* ── Price Estimation ──────────────────────── */}
+          {/* Price Estimation */}
           <div className="bg-gray-900/60 border border-gray-800 rounded-lg p-3">
             <div className="flex items-center gap-2 mb-3">
               <DollarSign className="w-4 h-4 text-emerald-400" />
@@ -135,7 +181,53 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, calcResult, o
             </div>
           </div>
 
-          {/* ── Compatibility Issues ──────────────────── */}
+          {/* Internet Speed Estimation */}
+          <div className="bg-gray-900/60 border border-gray-800 rounded-lg p-3">
+            <div className="flex items-center gap-2 mb-3">
+              <Wifi className="w-4 h-4 text-cyan-400" />
+              <span className="text-xs font-semibold text-white">Internet Speed</span>
+              <InfoTooltip text="Estimated per-build bandwidth based on connected router and number of connected PC builds. Add a Router/WiFi node and connect it to case network ports." />
+            </div>
+
+            {networkInfo && networkInfo.maxSpeedMbps > 0 ? (
+              <>
+                <div className="text-center mb-3">
+                  <div className="text-3xl font-black text-cyan-400 font-mono">
+                    {perBuildSpeed.toLocaleString()}
+                  </div>
+                  <div className="text-[10px] text-gray-500 uppercase tracking-widest mt-1">
+                    Mbps / Build
+                  </div>
+                  <div className="text-[9px] text-gray-600 mt-0.5">
+                    {networkInfo.routerName} &middot; {networkInfo.connectedBuilds} build{networkInfo.connectedBuilds !== 1 ? "s" : ""} connected
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  {speedTiers.map((tier) => (
+                    <SpeedTierBar
+                      key={tier.label}
+                      label={tier.label}
+                      minMbps={tier.minMbps}
+                      maxMbps={tier.maxMbps}
+                      color={tier.color}
+                      active={perBuildSpeed >= tier.minMbps}
+                      perBuildSpeed={perBuildSpeed}
+                    />
+                  ))}
+                </div>
+              </>
+            ) : (
+              <div className="text-center py-3">
+                <div className="text-xs text-gray-600">No router connected</div>
+                <div className="text-[10px] text-gray-700 mt-1">
+                  Add a Router/WiFi node and connect it via Case network ports
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Compatibility Issues */}
           {r.compatibility_issues.length > 0 && (
             <div className="bg-red-950/20 border border-red-900/40 rounded-lg p-3">
               <div className="text-xs font-semibold text-red-400 mb-2">
@@ -151,7 +243,7 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, calcResult, o
             </div>
           )}
 
-          {/* ── Export ────────────────────────────────── */}
+          {/* Export */}
           <div className="bg-gray-900/60 border border-gray-800 rounded-lg p-3">
             <div className="flex items-center gap-2 mb-3">
               <Download className="w-4 h-4 text-gray-400" />

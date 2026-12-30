@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import {
-  Server, Fan, Monitor, Zap, Box, Gamepad2, Coffee, Keyboard, Mouse, Palette,
+  Server, Fan, Monitor, Zap, Box, Gamepad2, Coffee, Keyboard, Mouse, Palette, Wifi,
 } from "lucide-react";
 
 interface ContextMenuProps {
@@ -65,6 +65,7 @@ const menuItems: MenuItem[] = [
       { label: "Monitor", category: "monitor" },
       { label: "Keyboard", category: "keyboard" },
       { label: "Mouse", category: "mouse" },
+      { label: "Router / WiFi", category: "router" },
     ],
   },
 ];

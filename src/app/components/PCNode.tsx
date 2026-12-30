@@ -1,7 +1,7 @@
-import { memo, useState, useCallback, useEffect, useRef } from "react";
+import { memo, useState, useCallback, useEffect } from "react";
 import {
   Cpu, Server, Monitor, Layers, HardDrive, Zap, Box, Fan,
-  Keyboard, Mouse, Palette, ChevronDown, X,
+  Keyboard, Mouse, Palette, ChevronDown, X, Wifi,
 } from "lucide-react";
 import { getComponentsByCategory, getComponentById, type ComponentData } from "./store";
 
@@ -20,6 +20,7 @@ const iconMap: Record<string, React.ReactNode> = {
   monitor: <Monitor className="w-4 h-4" />,
   keyboard: <Keyboard className="w-4 h-4" />,
   mouse: <Mouse className="w-4 h-4" />,
+  router: <Wifi className="w-4 h-4" />,
 };
 
 const categoryLabels: Record<string, string> = {
@@ -36,6 +37,7 @@ const categoryLabels: Record<string, string> = {
   monitor: "Monitor",
   keyboard: "Keyboard",
   mouse: "Mouse",
+  router: "Router / WiFi",
 };
 
 const subTypeLabels: Record<string, Record<string, string>> = {
@@ -108,6 +110,7 @@ export function getNodePorts(category: string): PortDef[] {
         { id: "case-mobo", label: "Mobo", type: "mandatory", side: "left" },
         { id: "case-fan-port", label: "Fan", type: "accessory", side: "right" },
         { id: "case-rgb-port", label: "RGB", type: "accessory", side: "right" },
+        { id: "case-network", label: "Network", type: "accessory", side: "right" },
       );
       break;
     case "cpu_cooler":
@@ -121,6 +124,14 @@ export function getNodePorts(category: string): PortDef[] {
       break;
     case "monitor":
       ports.push({ id: "monitor-gpu", label: "GPU", type: "accessory", side: "right" });
+      break;
+    case "router":
+      ports.push(
+        { id: "router-dev1", label: "Device 1", type: "accessory", side: "left" },
+        { id: "router-dev2", label: "Device 2", type: "accessory", side: "left" },
+        { id: "router-dev3", label: "Device 3", type: "accessory", side: "left" },
+        { id: "router-dev4", label: "Device 4", type: "accessory", side: "left" },
+      );
       break;
   }
   return ports;
@@ -305,8 +316,15 @@ export const PCNode = memo(function PCNode({
         const totalHeight = selectedComp ? 180 : 80;
         const spacing = totalHeight / (leftPorts.length + 1);
         const top = NODE_HEADER_HEIGHT + spacing * (i + 1);
-        const color = getPortColor(port.type, portStates[port.id]);
         const state = portStates[port.id];
+        // iGPU override: if this is mobo-gpu and state is blue (accessory), the port is dynamic
+        const effectiveType = (category === "motherboard" && port.id === "mobo-gpu" && (state === "blue" || state === "blue-dash"))
+          ? "accessory" as const
+          : port.type;
+        const color = getPortColor(effectiveType, state);
+        const portLabel = (category === "motherboard" && port.id === "mobo-gpu" && (state === "blue" || state === "blue-dash"))
+          ? "GPU (iGPU)"
+          : port.label;
 
         return (
           <div key={port.id} className="absolute" style={{ left: -6, top }}>
@@ -323,7 +341,7 @@ export const PCNode = memo(function PCNode({
               onMouseUp={(e) => { e.stopPropagation(); onPortMouseUp(id, port.id, "left"); }}
             />
             <span className="absolute left-4 top-0 text-[8px] text-gray-500 whitespace-nowrap pointer-events-none">
-              {port.label}
+              {portLabel}
             </span>
           </div>
         );
