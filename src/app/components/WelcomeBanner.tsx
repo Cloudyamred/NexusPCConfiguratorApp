@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { ArrowRight } from "lucide-react";
+import { NodeWaveBackground } from "./NodeWaveBackground";
 
 interface WelcomeBannerProps {
   onDismiss: () => void;
@@ -8,6 +9,13 @@ interface WelcomeBannerProps {
 
 export function WelcomeBanner({ onDismiss }: WelcomeBannerProps) {
   const [visible, setVisible] = useState(false);
+  const [cardSize, setCardSize] = useState({ w: 0, h: 0 });
+  const cardRef = useCallback((el: HTMLDivElement | null) => {
+    if (el) {
+      const rect = el.getBoundingClientRect();
+      setCardSize({ w: rect.width, h: rect.height });
+    }
+  }, []);
 
   useEffect(() => {
     // Small delay so the canvas renders first, then the banner animates in
@@ -64,7 +72,15 @@ export function WelcomeBanner({ onDismiss }: WelcomeBannerProps) {
                 mass: 0.9,
               }}
               onClick={(e) => e.stopPropagation()}
+              ref={cardRef}
             >
+              {/* Animated node-wave background */}
+              {cardSize.w > 0 && cardSize.h > 0 && (
+                <div className="absolute inset-0 rounded-2xl overflow-hidden pointer-events-none" style={{ opacity: 0.6 }}>
+                  <NodeWaveBackground width={cardSize.w} height={cardSize.h} />
+                </div>
+              )}
+
               {/* Subtle glow accent behind card */}
               <div
                 className="absolute -inset-px rounded-2xl pointer-events-none"
@@ -76,7 +92,7 @@ export function WelcomeBanner({ onDismiss }: WelcomeBannerProps) {
 
               {/* "NEXUS PC" label */}
               <motion.div
-                className="text-base sm:text-xl font-bold tracking-[0.35em] uppercase text-white mb-6 sm:mb-8"
+                className="relative z-10 text-base sm:text-xl font-bold tracking-[0.35em] uppercase text-white mb-6 sm:mb-8"
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.2, duration: 0.5, ease: "easeOut" }}
@@ -85,7 +101,7 @@ export function WelcomeBanner({ onDismiss }: WelcomeBannerProps) {
               </motion.div>
 
               {/* Tagline — stacked & centered, all caps */}
-              <div className="flex flex-col items-center gap-0 mb-8 sm:mb-10">
+              <div className="relative z-10 flex flex-col items-center gap-1.5 sm:gap-2 mb-10 sm:mb-12">
                 <motion.span
                   className="text-[40px] sm:text-[48px] font-bold text-white leading-[1.1] uppercase"
                   style={{ fontFamily: "'Inter', sans-serif" }}
@@ -137,7 +153,7 @@ export function WelcomeBanner({ onDismiss }: WelcomeBannerProps) {
               {/* Get Started button */}
               <motion.button
                 onClick={handleDismiss}
-                className="flex items-center gap-2.5 px-7 py-3 rounded-xl text-sm font-semibold text-white transition-all hover:brightness-110 active:scale-[0.97]"
+                className="relative z-10 flex items-center gap-2.5 px-7 py-3 rounded-xl text-sm font-semibold text-white transition-all hover:brightness-110 active:scale-[0.97]"
                 style={{
                   background: "linear-gradient(180deg, #e8644a, #c44428)",
                   boxShadow:
