@@ -379,6 +379,7 @@ export function SandboxPage() {
     sfxDrop,
     handlePortMouseUp: stableHandlePortMouseUp,
     onCanvasTap: useCallback(() => setPendingConnection(null), []),
+    dashboardOpen,
   });
 
   // Keep refs in sync with gesture state

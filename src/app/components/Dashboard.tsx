@@ -2,7 +2,7 @@ import { memo, useState, useMemo, useRef, useEffect } from "react";
 import {
   Info, Zap, DollarSign, Download, BarChart3,
   ChevronRight, ChevronLeft, Gauge, Wifi, ChevronDown, ChevronUp,
-  Layers, RotateCcw,
+  Layers, RotateCcw, X,
 } from "lucide-react";
 import type { CalculationResult } from "./store";
 import {
@@ -798,19 +798,11 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
       {/* Inject custom scrollbar styles */}
       <style>{DASHBOARD_SCROLLBAR_CSS}</style>
 
-      {/* Tap-outside overlay to close on mobile */}
-      {open && (
-        <div
-          className="absolute inset-0 z-10 md:hidden"
-          onClick={onToggle}
-        />
-      )}
-
-      {/* Toggle button — coral/orange pill with skeuomorphic styling */}
+      {/* Toggle button — coral/orange pill with skeuomorphic styling — hidden on mobile when dashboard is open */}
       <button
         onClick={onToggle}
         data-tutorial="dashboard-toggle"
-        className={`absolute top-4 right-4 z-30 rounded-xl p-1.5 md:p-2.5 transition-all hover:brightness-110${isDashHaloed ? " nexus-halo" : ""}`}
+        className={`absolute top-4 right-4 z-30 rounded-xl p-1.5 md:p-2.5 transition-all hover:brightness-110${isDashHaloed ? " nexus-halo" : ""}${open ? " hidden md:block" : ""}`}
         style={{
           background: "linear-gradient(180deg, #e8644a, #c44428)",
           // Let the CSS animation supply box-shadow when haloed
@@ -823,23 +815,46 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
         {open ? <ChevronRight className="w-3.5 h-3.5 md:w-4 md:h-4 text-white" /> : <ChevronLeft className="w-3.5 h-3.5 md:w-4 md:h-4 text-white" />}
       </button>
 
-      {/* Sidebar — glassmorphic panel */}
+      {/* Sidebar — glassmorphic panel: fullscreen on mobile, 300px sidebar on desktop */}
       <div
         ref={sidebarRef}
         data-tutorial="dashboard-panel"
         className={`absolute top-0 right-0 h-full z-20 transition-transform duration-300 ease-in-out flex flex-col backdrop-blur-xl ${
           open ? "translate-x-0" : "translate-x-full"
-        }`}
+        } w-full md:w-[300px]`}
         style={{
-          width: 300,
-          background: "rgba(3, 55, 68, 0.4)",
+          background: "rgba(3, 55, 68, 0.92)",
           borderLeft: "1px solid rgba(255,255,255,0.08)",
           boxShadow: "-4px 0 24px rgba(0,0,0,0.2)",
+          touchAction: "pan-y",
         }}
       >
-        <div className="p-4 space-y-6 flex-1 overflow-y-auto nx-scrollbar">
-          {/* Dashboard heading — vertically centered with the toggle button */}
-          <div className="flex items-center gap-2 h-[36px]">
+        {/* Mobile close header — only visible on small screens */}
+        <div
+          className="flex md:hidden items-center justify-between px-4 py-3 shrink-0"
+          style={{
+            borderBottom: "1px solid var(--nx-border)",
+            background: "rgba(2, 45, 56, 0.6)",
+          }}
+        >
+          <div className="flex items-center gap-2">
+            <Gauge className="w-4 h-4" style={{ color: "var(--nx-accent-bright)" }} />
+            <span className="text-sm font-bold tracking-[0.7px] uppercase" style={{ color: "var(--nx-text)" }}>
+              Dashboard
+            </span>
+          </div>
+          <button
+            onClick={onToggle}
+            className="p-1.5 rounded-lg transition-colors"
+            style={{ background: "rgba(255,255,255,0.06)" }}
+          >
+            <X className="w-4 h-4 text-white" />
+          </button>
+        </div>
+
+        <div className="p-4 space-y-6 flex-1 overflow-y-auto nx-scrollbar" style={{ WebkitOverflowScrolling: "touch", overscrollBehavior: "contain" }}>
+          {/* Dashboard heading — desktop only (mobile has the header above) */}
+          <div className="hidden md:flex items-center gap-2 h-[36px]">
             <Gauge className="w-4 h-4" style={{ color: "var(--nx-accent-bright)" }} />
             <span className="text-sm font-bold tracking-[0.7px] uppercase" style={{ color: "var(--nx-text)" }}>
               Dashboard

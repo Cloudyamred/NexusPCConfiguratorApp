@@ -126,6 +126,8 @@ interface UseCanvasGesturesOptions {
   handlePortMouseUp: (nodeId: string, portId: string, side: "left" | "right") => void;
   /** Called on a single tap on empty canvas (mobile) — used to cancel pending connections */
   onCanvasTap?: () => void;
+  /** When true, all canvas touch gestures are disabled (mobile dashboard fullscreen) */
+  dashboardOpen?: boolean;
 }
 
 export function useCanvasGestures({
@@ -147,6 +149,7 @@ export function useCanvasGestures({
   sfxDrop,
   handlePortMouseUp,
   onCanvasTap,
+  dashboardOpen,
 }: UseCanvasGesturesOptions) {
   const SNAP_RADIUS = 45;
 
@@ -174,6 +177,10 @@ export function useCanvasGestures({
   const pinchStartZoomRef = useRef(1);
   const pinchMidRef = useRef({ x: 0, y: 0 });
   const lastTapRef = useRef<{ time: number; x: number; y: number }>({ time: 0, x: 0, y: 0 });
+
+  // Stable ref for dashboard state (avoids re-registering touch listeners)
+  const dashboardOpenRef = useRef(dashboardOpen);
+  dashboardOpenRef.current = dashboardOpen;
 
   // Stable ref for zoom sound
   const sfxZoomRef = useRef(sfxZoom);
@@ -585,6 +592,9 @@ export function useCanvasGestures({
 
     // ── touchstart ──
     function onTouchStart(e: TouchEvent) {
+      // Skip all canvas touch gestures when dashboard is fullscreen on mobile
+      if (dashboardOpenRef.current && window.innerWidth < 768) return;
+
       // Close context menu on any touch
       setContextMenu(null);
 
