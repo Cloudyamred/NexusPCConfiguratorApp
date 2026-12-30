@@ -20,7 +20,7 @@ export function getPortPosition(
 
   return {
     x: node.x + (side === "left" ? 0 : NODE_WIDTH),
-    y: node.y + top + 6,
+    y: node.y + top,
     side,
   };
 }

@@ -409,7 +409,7 @@ interface PCNodeProps {
 export const NODE_WIDTH = 240;
 export const NODE_HEADER_HEIGHT = 44;
 /** Extra px added to port zone height when the category product image is visible */
-export const IMAGE_OFFSET = 222;
+export const IMAGE_OFFSET = 226;
 
 /** Whether a category has a product image available (fallback or custom) */
 export function categoryHasImage(category: string): boolean {
@@ -828,8 +828,7 @@ export const PCNode = memo(function PCNode({
       {/* Left ports */}
       {leftPorts.map((port, i) => {
         const hasImg = !!(selectedComp && categoryImages[category]);
-        const imgOffset = hasImg ? 222 : 0;
-        const totalHeight = (selectedComp ? 180 : 80) + imgOffset;
+        const totalHeight = getPortZoneHeight(!!selectedComp, hasImg);
         const spacing = totalHeight / (leftPorts.length + 1);
         const top = NODE_HEADER_HEIGHT + spacing * (i + 1);
         const state = portStates[port.id];
@@ -904,8 +903,7 @@ export const PCNode = memo(function PCNode({
       {/* Right ports */}
       {rightPorts.map((port, i) => {
         const hasImg = !!(selectedComp && categoryImages[category]);
-        const imgOffset = hasImg ? 222 : 0;
-        const totalHeight = (selectedComp ? 180 : 80) + imgOffset;
+        const totalHeight = getPortZoneHeight(!!selectedComp, hasImg);
         const spacing = totalHeight / (rightPorts.length + 1);
         const top = NODE_HEADER_HEIGHT + spacing * (i + 1);
         const color = getPortColor(port.type, portStates[port.id]);
