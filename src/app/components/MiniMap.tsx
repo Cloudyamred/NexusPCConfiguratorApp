@@ -172,10 +172,14 @@ export const MiniMap = memo(function MiniMap({
     };
   }, [navigateToMapPoint]);
 
-  // ── After all hooks, safe to bail ──
-  if (!bounds) return null;
+  // ── Derived map geometry (only when bounds exist) ──
+  const hasNodes = !!bounds;
+  const minX = bounds?.minX ?? 0;
+  const minY = bounds?.minY ?? 0;
+  const worldW = bounds?.worldW ?? 1;
+  const worldH = bounds?.worldH ?? 1;
+  const scale = bounds?.scale ?? 1;
 
-  const { minX, minY, worldW, worldH, scale } = bounds;
   const toMapX = (wx: number) => (wx - minX) * scale;
   const toMapY = (wy: number) => (wy - minY) * scale;
   const mapContentW = worldW * scale;
@@ -196,8 +200,8 @@ export const MiniMap = memo(function MiniMap({
   const vpW = vpWorldW * scale;
   const vpH = vpWorldH * scale;
 
-  // Shared SVG content for the minimap
-  const mapSvg = (
+  // Shared SVG content for the minimap (only meaningful when nodes exist)
+  const mapPanel = hasNodes && !collapsed ? (
     <svg
       width={MAP_W}
       height={MAP_H}
@@ -279,30 +283,50 @@ export const MiniMap = memo(function MiniMap({
         rx={1}
       />
     </svg>
-  );
+  ) : null;
+
+  // Empty-state panel when expanded but no nodes
+  const emptyPanel = !hasNodes && !collapsed ? (
+    <div
+      className="rounded-lg overflow-hidden flex items-center justify-center"
+      style={{
+        width: MAP_W,
+        height: MAP_H,
+        background: "rgba(2,45,56,0.92)",
+        border: "1px solid var(--nx-border)",
+        backdropFilter: "blur(8px)",
+        boxShadow: "0 4px 20px rgba(0,0,0,0.4)",
+      }}
+    >
+      <span className="text-[10px]" style={{ color: "var(--nx-text-faint)" }}>No nodes on canvas</span>
+    </div>
+  ) : null;
 
   return (
     <>
       {/* ── Mobile: icon button bottom-right + flyout map above ── */}
       <div className="md:hidden absolute z-20 select-none" style={{ right: 16, bottom: 24 }}>
         {/* Expanded map panel — opens upward */}
-        {!collapsed && (
-          <div
-            ref={mapRef}
-            className="rounded-lg overflow-hidden cursor-crosshair mb-2"
-            style={{
-              width: MAP_W,
-              height: MAP_H,
-              background: "rgba(2,45,56,0.92)",
-              border: "1px solid var(--nx-border)",
-              backdropFilter: "blur(8px)",
-              boxShadow: "0 4px 20px rgba(0,0,0,0.4)",
-              marginLeft: -(MAP_W - 40), // right-align with the icon button
-            }}
-            onMouseDown={handleMouseDown}
-            onTouchStart={handleTouchStart}
-          >
-            {mapSvg}
+        {(mapPanel || emptyPanel) && (
+          <div className="mb-2" style={{ marginLeft: -(MAP_W - 40) }}>
+            {mapPanel ? (
+              <div
+                ref={mapRef}
+                className="rounded-lg overflow-hidden cursor-crosshair"
+                style={{
+                  width: MAP_W,
+                  height: MAP_H,
+                  background: "rgba(2,45,56,0.92)",
+                  border: "1px solid var(--nx-border)",
+                  backdropFilter: "blur(8px)",
+                  boxShadow: "0 4px 20px rgba(0,0,0,0.4)",
+                }}
+                onMouseDown={handleMouseDown}
+                onTouchStart={handleTouchStart}
+              >
+                {mapPanel}
+              </div>
+            ) : emptyPanel}
           </div>
         )}
 
@@ -351,7 +375,7 @@ export const MiniMap = memo(function MiniMap({
         </button>
 
         {/* Map panel */}
-        {!collapsed && (
+        {mapPanel ? (
           <div
             ref={mapRef}
             className="rounded-lg overflow-hidden cursor-crosshair"
@@ -366,9 +390,9 @@ export const MiniMap = memo(function MiniMap({
             onMouseDown={handleMouseDown}
             onTouchStart={handleTouchStart}
           >
-            {mapSvg}
+            {mapPanel}
           </div>
-        )}
+        ) : emptyPanel}
       </div>
     </>
   );
