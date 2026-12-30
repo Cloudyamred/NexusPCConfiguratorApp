@@ -10,6 +10,7 @@ import { Maximize2, Keyboard, GripHorizontal, Wifi, ChevronDown, Plus } from "lu
 import { AnimatePresence } from "motion/react";
 import { WelcomeBanner } from "./WelcomeBanner";
 import { TutorialOverlay, TUTORIAL_STORAGE_KEY } from "./TutorialOverlay";
+import { useSoundFx } from "./useSoundFx";
 
 // ── Edge type ──
 interface EdgeState {
@@ -172,6 +173,9 @@ export function SandboxPage() {
   const [buildResults, setBuildResults] = useState<BuildResult[]>([]);
   const [showShortcuts, setShowShortcuts] = useState(false);
 
+  // ── Sound effects ──
+  const { sfxDrop, sfxZoom, sfxConnect } = useSoundFx();
+
   // Welcome banner + tutorial state
   const [showWelcome, setShowWelcome] = useState(true);
   const [showTutorial, setShowTutorial] = useState(false);
@@ -237,6 +241,10 @@ export function SandboxPage() {
   const templates = useStore((s) => s.templates);
   const canvasRef = useRef<HTMLDivElement>(null);
 
+  // Stable ref for zoom sound (so wheel effect doesn't need re-registration)
+  const sfxZoomRef = useRef(sfxZoom);
+  sfxZoomRef.current = sfxZoom;
+
   // ── Wheel zoom with native event (non-passive) ──
   useEffect(() => {
     const el = canvasRef.current;
@@ -257,6 +265,7 @@ export function SandboxPage() {
         y: cy - ((cy - currentPan.y) * newZoom) / currentZoom,
       });
       setZoom(newZoom);
+      sfxZoomRef.current(e.deltaY > 0 ? "out" : "in");
     };
 
     el.addEventListener("wheel", onWheel, { passive: false });
@@ -1042,11 +1051,12 @@ export function SandboxPage() {
           compatible: null,
         };
         setEdges((prev) => [...prev, newEdge]);
+        sfxConnect();
         triggerCalculation();
       }
       setDrawingEdge(null);
     },
-    [drawingEdge, triggerCalculation]
+    [drawingEdge, triggerCalculation, sfxConnect]
   );
 
   // ── Mouse handlers ──
@@ -1126,12 +1136,14 @@ export function SandboxPage() {
   );
 
   const handleCanvasMouseUp = useCallback(() => {
+    // Play drop sound if a node/group was being dragged
+    if (draggingNodeRef.current || draggingGroupRef.current) sfxDrop();
     draggingNodeRef.current = null;
     draggingGroupRef.current = null;
     panningRef.current = false;
     if (drawingEdge) setDrawingEdge(null);
     setDraggingNodeIds(new Set());
-  }, [drawingEdge]);
+  }, [drawingEdge, sfxDrop]);
 
   // ── Context menu ──
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
@@ -1177,10 +1189,12 @@ export function SandboxPage() {
         case "+": // Zoom in
           e.preventDefault();
           setZoom((z) => Math.min(2, z * 1.15));
+          sfxZoom("in");
           break;
         case "-": // Zoom out
           e.preventDefault();
           setZoom((z) => Math.max(0.15, z * 0.85));
+          sfxZoom("out");
           break;
         case "0": // Reset zoom
           if (e.ctrlKey || e.metaKey) {
@@ -1240,10 +1254,11 @@ export function SandboxPage() {
           compatible: null,
         };
         setEdges((prev) => [...prev, newEdge]);
+        sfxConnect();
       }
       setDrawingEdge(null);
     },
-    [drawingEdge]
+    [drawingEdge, sfxConnect]
   );
 
   // ── Group network port mouseDown (for edge creation from group → router) ──
