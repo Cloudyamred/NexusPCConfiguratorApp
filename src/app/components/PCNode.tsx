@@ -565,20 +565,20 @@ export const PCNode = memo(function PCNode({
           {selectedComp && (
             <div className="mt-2 pt-2 space-y-1" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
               <div className="flex justify-between text-[10px]">
-                <span style={{ color: "var(--nx-text-faint)" }}>Brand</span>
-                <span style={{ color: "#f59e0b" }}>{selectedComp.brand}</span>
+                <span style={{ color: "#f59e0b" }}>Brand</span>
+                <span className="text-white">{selectedComp.brand}</span>
               </div>
               {Object.entries(selectedComp.specs).slice(0, 4).map(([key, val]) => (
                 <div key={key} className="flex justify-between text-[10px]">
-                  <span style={{ color: "var(--nx-text-faint)" }}>{key.replace(/_/g, " ")}</span>
-                  <span className="text-right max-w-[120px] truncate" style={{ color: "#f59e0b" }}>
+                  <span style={{ color: "#f59e0b" }}>{key.replace(/_/g, " ")}</span>
+                  <span className="text-right max-w-[120px] truncate text-white">
                     {typeof val === "boolean" ? (val ? "Yes" : "No") :
                      Array.isArray(val) ? val.join(", ") : String(val)}
                   </span>
                 </div>
               ))}
               <div className="flex justify-between text-[10px] pt-1" style={{ borderTop: "1px solid rgba(255,255,255,0.04)" }}>
-                <span style={{ color: "var(--nx-text-faint)" }}>Price</span>
+                <span style={{ color: "#f59e0b" }}>Price</span>
                 <span className="text-emerald-400 font-semibold">${selectedComp.price_usd}</span>
               </div>
             </div>
