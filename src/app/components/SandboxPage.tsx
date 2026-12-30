@@ -1487,6 +1487,7 @@ export function SandboxPage() {
   return (
     <div
       ref={canvasRef}
+      data-tutorial="canvas-area"
       className="w-full h-screen relative overflow-hidden cursor-grab active:cursor-grabbing"
       style={{ background: "var(--nx-canvas)" }}
       onMouseDown={handleCanvasMouseDown}
@@ -1635,10 +1636,8 @@ export function SandboxPage() {
         <WelcomeBanner
           onDismiss={() => {
             setShowWelcome(false);
-            // Start tutorial if not completed before
-            if (!localStorage.getItem(TUTORIAL_STORAGE_KEY)) {
-              setTimeout(() => setShowTutorial(true), 300);
-            }
+            // Always start tutorial after welcome banner
+            setTimeout(() => setShowTutorial(true), 300);
           }}
         />
       )}
@@ -1651,6 +1650,11 @@ export function SandboxPage() {
             setTutorialForceOpen(null);
           }}
           onStepEnter={handleTutorialStepEnter}
+          canvasState={{
+            nodes: nodes.map((n) => ({ id: n.id, category: n.category, selectedComponentId: n.selectedComponentId })),
+            edges: edges.map((e) => ({ id: e.id, sourcePortId: e.sourcePortId, targetPortId: e.targetPortId })),
+            dashboardOpen,
+          }}
         />
       )}
     </div>

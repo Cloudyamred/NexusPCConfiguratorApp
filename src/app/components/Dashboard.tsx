@@ -220,6 +220,7 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
       {/* Toggle button — coral/orange pill with skeuomorphic styling */}
       <button
         onClick={onToggle}
+        data-tutorial="dashboard-toggle"
         className="absolute top-4 right-4 z-30 rounded-xl p-2.5 transition-all hover:brightness-110"
         style={{
           background: "linear-gradient(180deg, #e8644a, #c44428)",
@@ -365,14 +366,14 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
                 boxShadow: "0 3px 10px rgba(229,89,56,0.25), inset 0 1px 0 rgba(255,255,255,0.2), inset 0 -1px 0 rgba(0,0,0,0.2)",
               }}
             >
-              Export Build (.txt)
+              Save Build (.txt)
             </button>
           </div>
         </div>
 
         {/* Footer */}
         <div
-          className="shrink-0 flex items-center justify-between px-4 py-3"
+          className="shrink-0 flex items-center justify-between px-4 py-3 mb-16 md:mb-0"
           style={{
             borderTop: "1px solid var(--nx-border)",
             background: "rgba(2, 45, 56, 0.85)",
