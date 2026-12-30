@@ -62,6 +62,64 @@ function findConnectedGroup(startNodeId: string, edges: EdgeState[]): Set<string
   return visited;
 }
 
+// ── Port compatibility map: which port IDs can connect to which ──
+const PORT_COMPAT: Record<string, string[]> = {
+  // Motherboard ↔ components
+  "mobo-cpu":     ["cpu-mobo"],
+  "mobo-ram":     ["ram-mobo"],
+  "mobo-gpu":     ["gpu-mobo"],
+  "mobo-storage": ["storage-mobo"],
+  "mobo-case":    ["case-mobo"],
+  "mobo-psu":     ["psu-mobo"],
+  // CPU
+  "cpu-mobo":     ["mobo-cpu"],
+  "cpu-cooler":   ["cooler-cpu"],
+  // GPU
+  "gpu-mobo":     ["mobo-gpu"],
+  "gpu-monitor":  ["monitor-gpu"],
+  // RAM / Storage / PSU
+  "ram-mobo":     ["mobo-ram"],
+  "storage-mobo": ["mobo-storage"],
+  "psu-mobo":     ["mobo-psu"],
+  // Case ↔ Motherboard
+  "case-mobo":    ["mobo-case"],
+  // Case accessory ports
+  "case-fan-port": ["fan-case"],
+  "case-rgb-port": ["rgb-case"],
+  "case-acc1":    ["kb-case", "mouse-case"],
+  "case-acc2":    ["kb-case", "mouse-case"],
+  "case-acc3":    ["kb-case", "mouse-case"],
+  // CPU Cooler
+  "cooler-cpu":   ["cpu-cooler"],
+  // Case Fan / RGB
+  "fan-case":     ["case-fan-port"],
+  "rgb-case":     ["case-rgb-port"],
+  // Monitor
+  "monitor-gpu":  ["gpu-monitor"],
+  // Peripherals → Case accessory slots
+  "kb-case":      ["case-acc1", "case-acc2", "case-acc3"],
+  "mouse-case":   ["case-acc1", "case-acc2", "case-acc3"],
+  // Router → any case accessory slot (for networking)
+  "router-dev1":  ["case-acc1", "case-acc2", "case-acc3"],
+  "router-dev2":  ["case-acc1", "case-acc2", "case-acc3"],
+  "router-dev3":  ["case-acc1", "case-acc2", "case-acc3"],
+  "router-dev4":  ["case-acc1", "case-acc2", "case-acc3"],
+};
+
+function arePortsCompatible(srcPortId: string, tgtPortId: string): boolean {
+  const allowed = PORT_COMPAT[srcPortId];
+  if (!allowed) return false;
+  return allowed.includes(tgtPortId);
+}
+
+function isPortOccupied(portNodeId: string, portId: string, edges: EdgeState[]): boolean {
+  return edges.some(
+    (e) =>
+      (e.sourceNodeId === portNodeId && e.sourcePortId === portId) ||
+      (e.targetNodeId === portNodeId && e.targetPortId === portId)
+  );
+}
+
 // ── Find all connected groups (for rendering) ──
 function findAllGroups(nodes: PCNodeState[], edges: EdgeState[]): string[][] {
   const visited = new Set<string>();
@@ -788,13 +846,50 @@ export function SandboxPage() {
   const handlePortMouseUp = useCallback(
     (nodeId: string, portId: string, _side: "left" | "right") => {
       if (drawingEdge && drawingEdge.sourceNodeId !== nodeId) {
-        // Create edge
+        const srcPortId = drawingEdge.sourcePortId;
+        const tgtPortId = portId;
+
+        // ── Validation 1: port compatibility (CPU→CPU, GPU→GPU, etc.) ──
+        if (!arePortsCompatible(srcPortId, tgtPortId)) {
+          console.log(`Connection rejected: ${srcPortId} → ${tgtPortId} (incompatible port types)`);
+          setDrawingEdge(null);
+          return;
+        }
+
+        // ── Validation 2: source port not already connected ──
+        const currentEdges = edgesRef.current;
+        if (isPortOccupied(drawingEdge.sourceNodeId, srcPortId, currentEdges)) {
+          console.log(`Connection rejected: source port ${srcPortId} already connected`);
+          setDrawingEdge(null);
+          return;
+        }
+
+        // ── Validation 3: target port not already connected ──
+        if (isPortOccupied(nodeId, tgtPortId, currentEdges)) {
+          console.log(`Connection rejected: target port ${tgtPortId} already connected`);
+          setDrawingEdge(null);
+          return;
+        }
+
+        // ── Validation 4: no duplicate edge between same two nodes ──
+        const duplicate = currentEdges.some(
+          (e) =>
+            (e.sourceNodeId === drawingEdge.sourceNodeId && e.targetNodeId === nodeId) ||
+            (e.sourceNodeId === nodeId && e.targetNodeId === drawingEdge.sourceNodeId)
+        );
+        if (duplicate) {
+          console.log(`Connection rejected: edge already exists between these nodes`);
+          setDrawingEdge(null);
+          return;
+        }
+
+        // All checks passed — create the edge
         const newEdge: EdgeState = {
           id: `e-${drawingEdge.sourceNodeId}-${nodeId}-${Date.now()}`,
           sourceNodeId: drawingEdge.sourceNodeId,
-          sourcePortId: drawingEdge.sourcePortId,
+          sourcePortId: srcPortId,
           targetNodeId: nodeId,
-          targetPortId: portId,
+          targetPortId: tgtPortId,
           compatible: null,
         };
         setEdges((prev) => [...prev, newEdge]);
