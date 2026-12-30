@@ -725,13 +725,13 @@ export function SandboxPage() {
   }, [fitToView, handleUndo, handleRedo, sfxZoom, handleTidy, pushUndo, triggerCalculation]);
 
   // ── Export (PDF) ──
-  const handleExport = useCallback(() => {
+  const handleExport = useCallback(async () => {
     if (showTutorial && tutorialStep === 5) {
       localStorage.setItem(TUTORIAL_STORAGE_KEY, "true");
       setShowTutorial(false);
     }
 
-    exportBuildPdf({
+    await exportBuildPdf({
       buildResults,
       nodeComponentMap: { ...nodeComponentMapRef.current },
       allComponents: components,
