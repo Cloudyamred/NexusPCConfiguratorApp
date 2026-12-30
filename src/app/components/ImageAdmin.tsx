@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { getImageCatalog, applyImageClassification, type ImageCatalogItem } from "./api";
-import { ArrowLeft, Check, Loader2, ImageIcon, Tag, RefreshCw } from "lucide-react";
+import { ArrowLeft, Check, Loader2, ImageIcon, Tag, RefreshCw, Zap } from "lucide-react";
 import { useNavigate } from "react-router";
 
 const CATEGORIES = [
@@ -143,6 +143,14 @@ export default function ImageAdmin() {
               Classify product images with brand, type, and category. Apply to rename and map them.
             </p>
           </div>
+          <button
+            onClick={() => navigate("/admin/icecat")}
+            className="flex items-center gap-1.5 text-xs px-3 py-2 rounded-lg font-semibold transition-all hover:scale-105"
+            style={{ background: "rgba(168,85,247,0.15)", color: "#c084fc", border: "1px solid rgba(168,85,247,0.3)" }}
+          >
+            <Zap className="w-3.5 h-3.5" />
+            Icecat Search
+          </button>
           <button
             onClick={refresh}
             disabled={loading}

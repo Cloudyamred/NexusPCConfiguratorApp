@@ -197,7 +197,7 @@ app.get("/make-server-6a3a96ed/rules", async (c) => {
   }
 });
 
-// ───────────���────────────────────────────────────────────────
+// ───────────────────────────────────────────────────────────
 // GET TEMPLATES
 // ─────────────────────────────────────────────────────────────
 app.get("/make-server-6a3a96ed/templates", async (c) => {
@@ -545,7 +545,7 @@ app.delete("/make-server-6a3a96ed/builds/:id", async (c) => {
 // ─────────────────────────────────────────────────────────────
 // PRODUCT IMAGES — Upload / Get / List category images
 // Stored in Supabase Storage bucket
-// ──────────────────────────────────────────��──────────────────
+// ────────────────────────────────────────────────────────────
 
 const VALID_CATEGORIES = [
   "cpu", "motherboard", "gpu", "ram", "storage", "psu", "case",
@@ -814,6 +814,292 @@ app.post("/make-server-6a3a96ed/product-image-apply", async (c) => {
     return c.json({ status: "ok", oldName: filename, newName: filename, meta: value });
   } catch (error) {
     return c.json({ status: "error", message: `Apply failed: ${error}` }, 500);
+  }
+});
+
+// ─────────────────────────────────────────────────────────────
+// OPEN ICECAT — Product search & image fetching
+// Uses Icecat's live JSON API to find PC component images
+// Docs: https://icecat.biz/en/menu/open-icecat-api
+// ─────────────────────────────────────────────────────────────
+
+const ICECAT_BASE = "https://live.icecat.biz";
+
+function getIcecatAuth(): string {
+  const username = Deno.env.get("ICECAT_USERNAME") || "";
+  const apiKey = Deno.env.get("ICECAT_API_KEY") || "";
+  return "Basic " + btoa(`${username}:${apiKey}`);
+}
+
+// Search Icecat by brand + product code/name
+// GET /icecat/search?brand=Intel&productcode=i9-14900K
+// GET /icecat/search?q=RTX+4070 (free text → uses brand+productcode extraction)
+app.get("/make-server-6a3a96ed/icecat/search", async (c) => {
+  try {
+    const brand = c.req.query("brand") || "";
+    const productCode = c.req.query("productcode") || "";
+    const query = c.req.query("q") || "";
+    const lang = c.req.query("lang") || "en";
+
+    if (!brand && !productCode && !query) {
+      return c.json({ status: "error", message: "Provide brand+productcode or q (free text)" }, 400);
+    }
+
+    // Build Icecat API URL
+    const params = new URLSearchParams({ Language: lang });
+    if (brand) params.set("Brand", brand);
+    if (productCode) params.set("ProductCode", productCode);
+    // If free-text query provided, use Icecat's full-text search endpoint
+    if (query && !brand && !productCode) {
+      params.set("fulltext", query);
+    }
+
+    const url = `${ICECAT_BASE}/api/?${params.toString()}`;
+    console.log(`Icecat search: ${url}`);
+
+    const res = await fetch(url, {
+      headers: { Authorization: getIcecatAuth() },
+    });
+
+    if (!res.ok) {
+      const text = await res.text();
+      console.log(`Icecat API error (${res.status}): ${text}`);
+      return c.json({
+        status: "error",
+        message: `Icecat API returned ${res.status}: ${text.substring(0, 500)}`,
+      }, res.status as any);
+    }
+
+    const data = await res.json();
+
+    // Extract image URLs from response
+    const generalInfo = data?.data?.GeneralInfo || {};
+    const images = data?.data?.Image || [];
+    const gallery = data?.data?.Gallery || [];
+
+    const result = {
+      productName: generalInfo?.ProductName || generalInfo?.Title || "",
+      brand: generalInfo?.BrandInfo?.BrandName || brand,
+      productCode: generalInfo?.ProductCode || productCode,
+      // Main product images
+      highPic: generalInfo?.ProductPicture?.HighPic || "",
+      lowPic: generalInfo?.ProductPicture?.LowPic || "",
+      thumbPic: generalInfo?.ProductPicture?.ThumbPic || "",
+      // Gallery images (additional angles)
+      gallery: gallery.map((img: any) => ({
+        high: img?.HighPic || "",
+        low: img?.LowPic || "",
+        thumb: img?.ThumbPic || "",
+      })).filter((g: any) => g.high || g.low),
+      // All image variants
+      allImages: images.map((img: any) => ({
+        high: img?.HighPic || img?.Pic || "",
+        low: img?.LowPic || "",
+        thumb: img?.ThumbPic || "",
+        description: img?.Description || "",
+      })).filter((g: any) => g.high || g.low),
+      // Raw response for debugging
+      _raw: {
+        responseCode: data?.data?.Code || data?.Code,
+        message: data?.data?.ErrorMessage || data?.msg,
+      },
+    };
+
+    return c.json({ status: "ok", data: result });
+  } catch (error) {
+    console.log("Icecat search error:", error);
+    return c.json({ status: "error", message: `Icecat search failed: ${error}` }, 500);
+  }
+});
+
+// Icecat search index — searches Icecat's XML index for multiple results
+// GET /icecat/index?q=RTX+4070&limit=5
+app.get("/make-server-6a3a96ed/icecat/index", async (c) => {
+  try {
+    const query = c.req.query("q") || "";
+    const limit = parseInt(c.req.query("limit") || "10");
+
+    if (!query) {
+      return c.json({ status: "error", message: "Provide q (search query)" }, 400);
+    }
+
+    // Use Icecat's JSON search/suggest endpoint
+    const url = `${ICECAT_BASE}/rest/product-search?q=${encodeURIComponent(query)}&n=${limit}&stype=JSON`;
+    console.log(`Icecat index search: ${url}`);
+
+    const res = await fetch(url, {
+      headers: { Authorization: getIcecatAuth() },
+    });
+
+    if (!res.ok) {
+      const text = await res.text();
+      console.log(`Icecat index error (${res.status}): ${text}`);
+      return c.json({
+        status: "error",
+        message: `Icecat index returned ${res.status}: ${text.substring(0, 500)}`,
+      }, res.status as any);
+    }
+
+    const data = await res.json();
+
+    // Parse search results
+    const products = (data?.products || data?.data?.products || []).map((p: any) => ({
+      icecat_id: p?.product_id || p?.ID || "",
+      brand: p?.supplier || p?.Brand || "",
+      productName: p?.short_name || p?.ProductName || p?.name || "",
+      productCode: p?.mpn || p?.ProductCode || "",
+      thumbPic: p?.thumb_pic || p?.ThumbPic || "",
+      highPic: p?.high_pic || p?.HighPic || "",
+      category: p?.catid_name || p?.Category || "",
+    }));
+
+    return c.json({ status: "ok", count: products.length, data: products });
+  } catch (error) {
+    console.log("Icecat index search error:", error);
+    return c.json({ status: "error", message: `Icecat index search failed: ${error}` }, 500);
+  }
+});
+
+// Download an Icecat image and save it to Supabase Storage bucket
+// POST /icecat/download-image  { imageUrl, category, filename? }
+app.post("/make-server-6a3a96ed/icecat/download-image", async (c) => {
+  try {
+    const { imageUrl, category, filename } = await c.req.json();
+
+    if (!imageUrl || !category) {
+      return c.json({ status: "error", message: "imageUrl and category required" }, 400);
+    }
+
+    if (!VALID_CATEGORIES.includes(category)) {
+      return c.json({ status: "error", message: `Invalid category '${category}'. Valid: ${VALID_CATEGORIES.join(", ")}` }, 400);
+    }
+
+    console.log(`Downloading Icecat image: ${imageUrl} → category: ${category}`);
+
+    // Fetch the image
+    const imgRes = await fetch(imageUrl);
+    if (!imgRes.ok) {
+      return c.json({ status: "error", message: `Failed to download image: ${imgRes.status}` }, 500);
+    }
+
+    const contentType = imgRes.headers.get("content-type") || "image/jpeg";
+    const extMap: Record<string, string> = {
+      "image/png": "png",
+      "image/jpeg": "jpg",
+      "image/webp": "webp",
+      "image/gif": "gif",
+    };
+    const ext = extMap[contentType] || "jpg";
+    const storageName = filename || `${category}.${ext}`;
+
+    const arrayBuffer = await imgRes.arrayBuffer();
+
+    // Upload to Supabase Storage (upsert = overwrite existing)
+    const { error: upError } = await supabase.storage
+      .from(BUCKET_NAME)
+      .upload(storageName, new Uint8Array(arrayBuffer), { contentType, upsert: true });
+
+    if (upError) {
+      console.log("Storage upload error:", upError);
+      return c.json({ status: "error", message: `Upload failed: ${upError.message}` }, 500);
+    }
+
+    // Generate signed URL for the newly uploaded image
+    const { data: signedData } = await supabase.storage
+      .from(BUCKET_NAME)
+      .createSignedUrl(storageName, 3600);
+
+    // Save metadata
+    const metaKey = `img-meta:${storageName}`;
+    await kv.set(metaKey, {
+      filename: storageName,
+      category,
+      source: "icecat",
+      sourceUrl: imageUrl,
+      uploadedAt: new Date().toISOString(),
+    });
+
+    console.log(`Icecat image saved: ${storageName} (${arrayBuffer.byteLength} bytes)`);
+    return c.json({
+      status: "ok",
+      data: {
+        filename: storageName,
+        category,
+        contentType,
+        size: arrayBuffer.byteLength,
+        signedUrl: signedData?.signedUrl || null,
+      },
+    });
+  } catch (error) {
+    console.log("Icecat download-image error:", error);
+    return c.json({ status: "error", message: `Download image failed: ${error}` }, 500);
+  }
+});
+
+// Bulk search: find Icecat images for all catalog components
+// POST /icecat/bulk-search  { components: [{ id, brand, name, category }] }
+app.post("/make-server-6a3a96ed/icecat/bulk-search", async (c) => {
+  try {
+    const { components } = await c.req.json();
+    if (!Array.isArray(components) || components.length === 0) {
+      return c.json({ status: "error", message: "Provide components array" }, 400);
+    }
+
+    const results: any[] = [];
+    // Process sequentially to avoid rate limiting
+    for (const comp of components) {
+      try {
+        const params = new URLSearchParams({
+          Language: "en",
+          Brand: comp.brand || "",
+          ProductCode: comp.name || "",
+        });
+        const url = `${ICECAT_BASE}/api/?${params.toString()}`;
+        const res = await fetch(url, {
+          headers: { Authorization: getIcecatAuth() },
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          const generalInfo = data?.data?.GeneralInfo || {};
+          results.push({
+            id: comp.id,
+            brand: comp.brand,
+            name: comp.name,
+            category: comp.category,
+            found: !!generalInfo?.ProductPicture?.HighPic,
+            highPic: generalInfo?.ProductPicture?.HighPic || "",
+            lowPic: generalInfo?.ProductPicture?.LowPic || "",
+            thumbPic: generalInfo?.ProductPicture?.ThumbPic || "",
+            productName: generalInfo?.ProductName || "",
+          });
+        } else {
+          results.push({
+            id: comp.id,
+            brand: comp.brand,
+            name: comp.name,
+            category: comp.category,
+            found: false,
+            error: `HTTP ${res.status}`,
+          });
+        }
+      } catch (err) {
+        results.push({
+          id: comp.id,
+          brand: comp.brand,
+          name: comp.name,
+          category: comp.category,
+          found: false,
+          error: `${err}`,
+        });
+      }
+    }
+
+    const found = results.filter((r) => r.found).length;
+    return c.json({ status: "ok", total: results.length, found, data: results });
+  } catch (error) {
+    console.log("Icecat bulk-search error:", error);
+    return c.json({ status: "error", message: `Bulk search failed: ${error}` }, 500);
   }
 });
 
