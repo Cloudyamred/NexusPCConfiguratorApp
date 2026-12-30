@@ -605,8 +605,8 @@ export const PCNode = memo(function PCNode({
             <div
               className="mb-2 rounded-lg overflow-hidden relative group/img cursor-pointer"
               style={{
-                background: "rgba(0,0,0,0.35)",
-                border: "1px solid rgba(255,255,255,0.08)",
+                background: "#ffffff",
+                border: "1px solid rgba(0,0,0,0.08)",
               }}
               onClick={(e) => { e.stopPropagation(); setLightboxOpen(true); }}
             >
@@ -614,7 +614,7 @@ export const PCNode = memo(function PCNode({
                 <img
                   src={categoryImages[category]}
                   alt={selectedComp.name}
-                  className="absolute inset-0 w-full h-full object-cover transition-transform duration-200 group-hover/img:scale-105"
+                  className="absolute inset-2 w-[calc(100%-16px)] h-[calc(100%-16px)] object-contain transition-transform duration-200 group-hover/img:scale-105"
                   loading="lazy"
                   draggable={false}
                   onError={(e) => { (e.target as HTMLImageElement).parentElement!.parentElement!.style.display = "none"; }}
@@ -941,6 +941,7 @@ export const PCNode = memo(function PCNode({
               transition={{ type: "spring", stiffness: 300, damping: 25 }}
               className="relative max-w-[80vmin] max-h-[80vmin] rounded-2xl overflow-hidden"
               style={{
+                background: "#ffffff",
                 border: "1px solid rgba(255,255,255,0.1)",
                 boxShadow: "0 24px 80px rgba(0,0,0,0.6), 0 0 40px rgba(0,195,232,0.15)",
               }}
@@ -949,7 +950,7 @@ export const PCNode = memo(function PCNode({
               <img
                 src={categoryImages[category]}
                 alt={selectedComp.name}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-contain p-6"
                 draggable={false}
               />
               {/* Component name overlay */}
