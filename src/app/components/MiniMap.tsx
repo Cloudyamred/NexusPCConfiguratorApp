@@ -51,7 +51,8 @@ export const MiniMap = memo(function MiniMap({
   dashboardOpen,
   onNavigate,
 }: MiniMapProps) {
-  const [collapsed, setCollapsed] = useState(false);
+  // Default collapsed on mobile (< 768px)
+  const [collapsed, setCollapsed] = useState(() => window.innerWidth < 768);
   const mapRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
 
@@ -176,7 +177,7 @@ export const MiniMap = memo(function MiniMap({
 
   return (
     <div
-      className="absolute z-30 select-none"
+      className="absolute z-20 select-none"
       style={{
         right: dashboardOpen ? 316 : 16,
         bottom: 16,

@@ -774,7 +774,7 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
       <button
         onClick={onToggle}
         data-tutorial="dashboard-toggle"
-        className={`absolute top-4 right-4 z-30 rounded-xl p-2.5 transition-all hover:brightness-110${isDashHaloed ? " nexus-halo" : ""}`}
+        className={`absolute top-4 right-4 z-30 rounded-xl p-1.5 md:p-2.5 transition-all hover:brightness-110${isDashHaloed ? " nexus-halo" : ""}`}
         style={{
           background: "linear-gradient(180deg, #e8644a, #c44428)",
           // Let the CSS animation supply box-shadow when haloed
@@ -784,7 +784,7 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
         }}
         title={open ? "Hide Dashboard (D)" : "Show Dashboard (D)"}
       >
-        {open ? <ChevronRight className="w-4 h-4 text-white" /> : <ChevronLeft className="w-4 h-4 text-white" />}
+        {open ? <ChevronRight className="w-3.5 h-3.5 md:w-4 md:h-4 text-white" /> : <ChevronLeft className="w-3.5 h-3.5 md:w-4 md:h-4 text-white" />}
       </button>
 
       {/* Sidebar — glassmorphic panel */}
