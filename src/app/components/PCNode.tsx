@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { createPortal } from "react-dom";
 import { getComponentsByCategory, getComponentById, type ComponentData } from "./store";
-import { getAllProductImages } from "./api";
+
 
 // ── Human-readable spec labels ──
 const SPEC_LABELS: Record<string, string> = {
@@ -86,27 +86,108 @@ const iconMap: Record<string, React.ReactNode> = {
   router: <Wifi className="w-4 h-4" />,
 };
 
-// ── Category product images (Unsplash fallbacks — used when no bucket image matches) ──
+// ── Public Supabase Storage base URL (bucket made public — permanent, no auth needed) ──
+const _B = "https://eswlwrvilpyzuybiucmx.supabase.co/storage/v1/object/public/make-6a3a96ed-product-images";
+
+// ── Category product images (Unsplash fallbacks — last resort if no variant image matches) ──
 const categoryFallbacks: Record<string, string> = {
-  cpu: "https://images.unsplash.com/photo-1619105277499-af55be513778?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxjb21wdXRlciUyMENQVSUyMHByb2Nlc3NvciUyMGlzb2xhdGVkJTIwZGFyayUyMGJhY2tncm91bmR8ZW58MXx8fHwxNzcyNTAwMzYxfDA&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
-  motherboard: "https://images.unsplash.com/photo-1631642235713-a4a84b325f6b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtb3RoZXJib2FyZCUyMGNpcmN1aXQlMjBib2FyZCUyMHRlY2hub2xvZ3klMjBkYXJrfGVufDF8fHx8MTc3MjUwMDM3MHww&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
-  gpu: "https://images.unsplash.com/photo-1623815145664-6b4b468ed7c8?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxncmFwaGljcyUyMGNhcmQlMjBHUFUlMjBpc29sYXRlZCUyMGRhcmslMjBiYWNrZ3JvdW5kfGVufDF8fHx8MTc3MjUwMDM2Mnww&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
-  ram: "https://images.unsplash.com/photo-1585150368650-bd54e80828be?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxSQU0lMjBtZW1vcnklMjBzdGljayUyMGlzb2xhdGVkJTIwZGFyayUyMGJhY2tncm91bmR8ZW58MXx8fHwxNzcyNTAwMzYyfDA&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
-  storage: "https://images.unsplash.com/photo-1586187543706-b43086b30978?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxTU0QlMjBoYXJkJTIwZHJpdmUlMjBzdG9yYWdlJTIwZGV2aWNlJTIwZGFya3xlbnwxfHx8fDE3NzI1MDAzNzF8MA&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
-  psu: "https://images.unsplash.com/photo-1716062890647-60feae0609d0?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxjb21wdXRlciUyMHBvd2VyJTIwc3VwcGx5JTIwdW5pdCUyMFBTVSUyMGlzb2xhdGVkfGVufDF8fHx8MTc3MjUwMDM2M3ww&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
-  case: "https://images.unsplash.com/photo-1581013229140-6b76f8f70224?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxQQyUyMGNvbXB1dGVyJTIwY2FzZSUyMHRvd2VyJTIwaXNvbGF0ZWQlMjBkYXJrfGVufDF8fHx8MTc3MjUwMDM2M3ww&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
-  cpu_cooler: "https://images.unsplash.com/photo-1631199598811-6127460b7d98?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxDUFUlMjBjb29sZXIlMjBoZWF0c2luayUyMGZhbiUyMGlzb2xhdGVkJTIwZGFya3xlbnwxfHx8fDE3NzI1MDAzNjR8MA&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
-  case_fan: "https://images.unsplash.com/photo-1614508569207-3295ac89d75f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxjb21wdXRlciUyMGNhc2UlMjBmYW4lMjBSR0IlMjBpc29sYXRlZCUyMGRhcmt8ZW58MXx8fHwxNzcyNTAwMzY1fDA&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
   rgb: "https://images.unsplash.com/photo-1603481546579-65d935ba9cdd?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxSR0IlMjBMRUQlMjBzdHJpcCUyMGxpZ2h0aW5nJTIwUEMlMjBkYXJrfGVufDF8fHx8MTc3MjUwMDM2NXww&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
-  monitor: "https://images.unsplash.com/photo-1628843391974-a2ef496b0a20?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxnYW1pbmclMjBtb25pdG9yJTIwZGlzcGxheSUyMHNjcmVlbiUyMGlzb2xhdGVkJTIwZGFya3xlbnwxfHx8fDE3NzI1MDAzNjV8MA&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
-  keyboard: "https://images.unsplash.com/photo-1658423594131-870bc585a9f2?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtZWNoYW5pY2FsJTIwa2V5Ym9hcmQlMjBSR0IlMjBiYWNrbGl0JTIwZGFya3xlbnwxfHx8fDE3NzI1MDAzNzF8MA&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
-  mouse: "https://images.unsplash.com/photo-1770795945641-b05670167c8f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxnYW1pbmclMjBtb3VzZSUyMGlzb2xhdGVkJTIwZGFyayUyMGJhY2tncm91bmR8ZW58MXx8fHwxNzcyNTAwMzY2fDA&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
-  router: "https://images.unsplash.com/photo-1767775776197-2696328efcfd?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHx3aWZpJTIwcm91dGVyJTIwaXNvbGF0ZWQlMjBkYXJrJTIwYmFja2dyb3VuZHxlbnwxfHx8fDE3NzI1MDAzNjZ8MA&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
 };
 
-// ── Variant image store (loaded from Supabase Storage bucket) ──
-// Keys are filename stems like "cpu_intel", "motherboard_atx", "ram_ddr5"
-const variantImages: Record<string, string> = {};
+// ── Variant image store — pre-populated with 43 public Storage URLs ──
+// Keys match what getImageKeysForComponent() generates.
+// Generic brand fallbacks (cpu_intel, gpu_nvidia, etc.) and category-level
+// keys are included so every component resolves to a real product photo.
+const variantImages: Record<string, string> = {
+  // ── CPUs – Intel ──
+  cpu_intel_lga1700_i5: `${_B}/cpu_intel_lga1700_i5.webp`,
+  cpu_intel_lga1700_i7: `${_B}/cpu_intel_lga1700_i7.webp`,
+  cpu_intel_lga1700_i9: `${_B}/cpu_intel_lga1700_i9.webp`,
+  cpu_intel_lga1851_i5: `${_B}/cpu_intel_lga1851_i5.webp`,
+  cpu_intel_lga1851_i7: `${_B}/cpu_intel_lga1851_i7.webp`,
+  cpu_intel_lga1851_i9: `${_B}/cpu_intel_lga1851_i9.webp`,
+  cpu_intel:            `${_B}/cpu_intel_lga1700_i7.webp`,  // generic Intel fallback
+
+  // ── CPUs – AMD ──
+  cpu_amd_am4_ryzen_5: `${_B}/cpu_amd_am4_ryzen_5.webp`,
+  cpu_amd_am4_ryzen_7: `${_B}/cpu_amd_am4_ryzen_7.webp`,
+  cpu_amd_am4_ryzen_9: `${_B}/cpu_amd_am4_ryzen_9.webp`,
+  cpu_amd_am5_ryzen_5: `${_B}/cpu_amd_am5_ryzen_5.webp`,
+  cpu_amd_am5_ryzen_7: `${_B}/cpu_amd_am5_ryzen_7.webp`,
+  cpu_amd_am5_ryzen_9: `${_B}/cpu_amd_am5_ryzen_9.webp`,
+  cpu_amd:             `${_B}/cpu_amd_am5_ryzen_7.webp`,   // generic AMD fallback
+  cpu:                 `${_B}/cpu_intel_lga1700_i7.webp`,   // category fallback
+
+  // ── GPUs – NVIDIA ──
+  gpu_nvidia_three_fan: `${_B}/gpu_nvidia_three_fan.webp`,
+  gpu_nvidia_two_fan:   `${_B}/NVIDIA_2%20Fan%20GPU.webp`,
+  gpu_nvidia_one_fan:   `${_B}/NVIDIA_1%20FAN%20GPU.webp`,
+  gpu_nvidia:           `${_B}/gpu_nvidia_three_fan.webp`,  // generic NVIDIA fallback
+
+  // ── GPUs – AMD ──
+  gpu_amd_three_fan: `${_B}/gpu_amd_three_fan.webp`,
+  gpu_amd_two_fan:   `${_B}/AMD_2%20Fan%20GPU.webp`,
+  gpu_amd_one_fan:   `${_B}/AMD_1%20Fan%20GPU.webp`,
+  gpu_amd:           `${_B}/gpu_amd_three_fan.webp`,       // generic AMD fallback
+  gpu:               `${_B}/gpu_nvidia_three_fan.webp`,     // category fallback
+
+  // ── Motherboards ──
+  motherboard_atx:      `${_B}/motherboard_atx.webp`,
+  motherboard_e_atx:    `${_B}/motherboard_e_atx.webp`,
+  motherboard_m_atx:    `${_B}/motherboard_m_atx.webp`,    // M-ATX → _norm → m_atx
+  motherboard_mini_itx: `${_B}/motherboard_mini_itx.webp`,
+  motherboard_micro_pc: `${_B}/motherboard_micro_pc.webp`,
+  motherboard:          `${_B}/motherboard_atx.webp`,       // category fallback
+
+  // ── RAM ──
+  ram_ddr4: `${_B}/ram_ddr4.webp`,
+  ram_ddr5: `${_B}/ram_ddr5.webp`,
+  ram:      `${_B}/ram_ddr5.webp`,                          // category fallback
+
+  // ── Storage ──
+  storage_nvme:     `${_B}/storage_nvme.webp`,
+  storage_sata_ssd: `${_B}/storage_ssd.webp`,              // "SATA SSD" → _norm → sata_ssd
+  storage_ssd:      `${_B}/storage_ssd.webp`,              // direct match
+  storage:          `${_B}/storage_nvme.webp`,              // category fallback
+
+  // ── PSU ──
+  psu_atx: `${_B}/psu_atx.webp`,
+  psu_sfx: `${_B}/psu_sfx.webp`,
+  psu:     `${_B}/psu_atx.webp`,                           // category fallback
+
+  // ── Cases ──
+  case_full: `${_B}/case_full.webp`,
+  case_mid:  `${_B}/case_mid.webp`,
+  case_mini: `${_B}/case_mini.webp`,
+  case:      `${_B}/case_mid.webp`,                        // category fallback
+
+  // ── CPU Coolers ──
+  cpu_cooler_tower:       `${_B}/cpu_cooler_tower.webp`,
+  cpu_cooler_low_profile: `${_B}/cpu_cooler_low_profile.webp`,
+  cpu_cooler_aio:         `${_B}/cpu_cooler_aio.webp`,
+  cpu_cooler:             `${_B}/cpu_cooler_tower.webp`,   // category fallback
+
+  // ── Case Fans ──
+  case_fan: `${_B}/case_fan.webp`,
+
+  // ── Monitors ──
+  monitor_lg:      `${_B}/monitor_lg.webp`,
+  monitor_samsung: `${_B}/monitor_samsung.webp`,
+  monitor:         `${_B}/monitor_lg.webp`,                // category fallback
+
+  // ── Keyboards ──
+  keyboard_keychron: `${_B}/keyboard_keychron.webp`,
+  keyboard:          `${_B}/keyboard.webp`,                // also category fallback
+
+  // ── Mice ──
+  mouse_logitech: `${_B}/mouse_logitech.webp`,
+  mouse:          `${_B}/mouse.webp`,                      // also category fallback
+
+  // ── Routers ──
+  router_asus:    `${_B}/router_asus.webp`,
+  router_tp_link: `${_B}/router_tp_link.webp`,
+  router:         `${_B}/router_asus.webp`,                // category fallback
+};
 
 // ── Spec → image key mapping ──
 // Given a component's category + specs, derives the best variant key.
@@ -218,8 +299,7 @@ export function getComponentImageUrl(category: string, comp?: ComponentData | nu
     || categoryFallbacks[category];
 }
 
-// ── Load custom images from Supabase Storage (overrides Unsplash fallbacks) ──
-let _storageImagesFetched = false;
+// ── Image update machinery (kept for API compatibility) ──
 const _storageImageListeners = new Set<() => void>();
 
 /** Call this to notify all mounted PCNode components to re-render with new images */
@@ -227,26 +307,9 @@ export function notifyImageUpdate() {
   _storageImageListeners.forEach((fn) => fn());
 }
 
-/** Merge storage URLs into variantImages (called once on startup + after uploads) */
+/** No-op in offline mode — all 43 variant images are pre-loaded above */
 export async function refreshCategoryImages() {
-  try {
-    const storageUrls = await getAllProductImages();
-    if (storageUrls && typeof storageUrls === "object") {
-      Object.entries(storageUrls).forEach(([key, url]) => {
-        if (url) variantImages[key] = url;
-      });
-      console.log(`Loaded ${Object.keys(storageUrls).length} variant images from bucket:`, Object.keys(storageUrls));
-      notifyImageUpdate();
-    }
-  } catch (err) {
-    console.log("Failed to load storage images, using Unsplash fallbacks:", err);
-  }
-  _storageImagesFetched = true;
-}
-
-// Fire-and-forget: load storage images on module init
-if (!_storageImagesFetched) {
-  refreshCategoryImages();
+  console.log(`Variant images pre-loaded: ${Object.keys(variantImages).length} keys`);
 }
 
 const categoryLabels: Record<string, string> = {
