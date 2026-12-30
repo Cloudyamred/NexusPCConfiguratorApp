@@ -748,7 +748,7 @@ export const catalogComponents = [
     tags: ["daily", "budget"]
   },
 
-  // ── PSUs ───────────────────────────────────────────────────
+  // ── PSUs ────────────────────────────��──────────────────────
   {
     id: "psu-corsair-rm1000x-atx",
     category: "psu",
@@ -1425,7 +1425,7 @@ export const scoringBenchmarks = {
   }
 };
 
-// ─────────────────────────────────────────────────────────────
+// ─────────────────��───────────────────────────────────────────
 // KEY: power_estimation_rules
 // ─────────────────────────────────────────────────────────────
 // Rules for calculating total wattage and voltage estimation.
@@ -1521,67 +1521,75 @@ export const templates = [
 
 export const nodeConnectionMap = {
   motherboard: {
+    // Standard motherboard ports (E-ATX, ATX, M-ATX, Mini ITX)
     ports: [
-      { id: "cpu", label: "CPU", type: "mandatory", direction: "input" },
-      { id: "ram", label: "RAM", type: "mandatory", direction: "input" },
-      { id: "gpu", label: "GPU", type: "mandatory", direction: "input" },
-      { id: "storage", label: "Storage", type: "mandatory", direction: "input" },
-      { id: "case", label: "Case", type: "mandatory", direction: "output" },
-      { id: "psu", label: "PSU", type: "mandatory", direction: "output" }
+      { id: "mobo-cpu", label: "CPU", type: "mandatory", side: "left" },
+      { id: "mobo-ram", label: "RAM", type: "mandatory", side: "left" },
+      { id: "mobo-gpu", label: "GPU", type: "mandatory", side: "left" },
+      { id: "mobo-storage", label: "Storage", type: "mandatory", side: "left" },
+      { id: "mobo-case", label: "Case", type: "mandatory", side: "right" },
+      { id: "mobo-psu", label: "PSU", type: "mandatory", side: "right" }
+    ],
+    // Micro PC variant: no case/PSU/cooler ports; GPU becomes accessory
+    micro_pc_ports: [
+      { id: "mobo-cpu", label: "CPU", type: "mandatory", side: "left" },
+      { id: "mobo-ram", label: "RAM", type: "mandatory", side: "left" },
+      { id: "mobo-gpu", label: "GPU", type: "accessory", side: "left" },
+      { id: "mobo-storage", label: "Storage", type: "mandatory", side: "left" }
     ]
   },
   cpu: {
     ports: [
-      { id: "motherboard", label: "Motherboard", type: "mandatory", direction: "output" },
-      { id: "cpu_cooler", label: "CPU Cooler", type: "mandatory", direction: "input" }
+      { id: "cpu-mobo", label: "Mobo", type: "mandatory", side: "right" },
+      { id: "cpu-cooler", label: "Cooler", type: "mandatory", side: "left" }
     ]
   },
   gpu: {
     ports: [
-      { id: "motherboard", label: "Motherboard", type: "mandatory", direction: "output" }
+      { id: "gpu-mobo", label: "Mobo", type: "mandatory", side: "right" },
+      { id: "gpu-monitor", label: "Monitor", type: "accessory", side: "left" }
     ]
   },
   ram: {
     ports: [
-      { id: "motherboard", label: "Motherboard", type: "mandatory", direction: "output" }
+      { id: "ram-mobo", label: "Mobo", type: "mandatory", side: "right" }
     ]
   },
   storage: {
     ports: [
-      { id: "motherboard", label: "Motherboard", type: "mandatory", direction: "output" }
+      { id: "storage-mobo", label: "Mobo", type: "mandatory", side: "right" }
     ]
   },
   psu: {
     ports: [
-      { id: "motherboard", label: "Motherboard", type: "mandatory", direction: "input" }
+      { id: "psu-mobo", label: "Mobo", type: "mandatory", side: "left" }
     ]
   },
   case: {
     ports: [
-      { id: "motherboard", label: "Motherboard", type: "mandatory", direction: "input" },
-      { id: "case_fan", label: "Case Fan", type: "accessory", direction: "input" },
-      { id: "rgb", label: "RGB", type: "accessory", direction: "input" },
-      { id: "network", label: "Network", type: "accessory", direction: "output" }
+      { id: "case-mobo", label: "Mobo", type: "mandatory", side: "left" },
+      { id: "case-fan-port", label: "Fan", type: "accessory", side: "right" },
+      { id: "case-rgb-port", label: "RGB", type: "accessory", side: "right" }
     ]
   },
   cpu_cooler: {
     ports: [
-      { id: "cpu", label: "CPU", type: "mandatory", direction: "output" }
+      { id: "cooler-cpu", label: "CPU", type: "mandatory", side: "right" }
     ]
   },
   case_fan: {
     ports: [
-      { id: "case", label: "Case", type: "accessory", direction: "output" }
+      { id: "fan-case", label: "Case", type: "accessory", side: "right" }
     ]
   },
   rgb: {
     ports: [
-      { id: "case", label: "Case", type: "accessory", direction: "output" }
+      { id: "rgb-case", label: "Case", type: "accessory", side: "right" }
     ]
   },
   monitor: {
     ports: [
-      { id: "gpu", label: "GPU", type: "accessory", direction: "input" }
+      { id: "monitor-gpu", label: "GPU", type: "accessory", side: "right" }
     ]
   },
   keyboard: {
@@ -1592,10 +1600,32 @@ export const nodeConnectionMap = {
   },
   router: {
     ports: [
-      { id: "device1", label: "Device 1", type: "accessory", direction: "input" },
-      { id: "device2", label: "Device 2", type: "accessory", direction: "input" },
-      { id: "device3", label: "Device 3", type: "accessory", direction: "input" },
-      { id: "device4", label: "Device 4", type: "accessory", direction: "input" }
+      { id: "router-dev1", label: "Device 1", type: "accessory", side: "left" },
+      { id: "router-dev2", label: "Device 2", type: "accessory", side: "left" },
+      { id: "router-dev3", label: "Device 3", type: "accessory", side: "left" },
+      { id: "router-dev4", label: "Device 4", type: "accessory", side: "left" }
     ]
+  },
+  // Group-level virtual port: network connection on build group boundary
+  // Not a real node — rendered by the group background in SandboxPage.
+  // Router nodes connect to this port via "group-network" port ID.
+  _group: {
+    ports: [
+      { id: "group-network", label: "Network", type: "accessory", side: "right" }
+    ]
+  },
+  // Edge wiring map: defines which source port connects to which target port
+  // Used by auto-wire logic when creating edges between nodes.
+  _edge_map: {
+    "cpu-mobo": "mobo-cpu",
+    "ram-mobo": "mobo-ram",
+    "gpu-mobo": "mobo-gpu",
+    "storage-mobo": "mobo-storage",
+    "mobo-case": "case-mobo",
+    "mobo-psu": "psu-mobo",
+    "cooler-cpu": "cpu-cooler",
+    "fan-case": "case-fan-port",
+    "rgb-case": "case-rgb-port",
+    "monitor-gpu": "gpu-monitor"
   }
 };

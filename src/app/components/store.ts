@@ -18,6 +18,7 @@ export interface TemplateData {
   name: string;
   description: string;
   icon: string;
+  layout?: string;  // "micro_pc" for Micro PC barebones builds
   components: Record<string, string>;
 }
 

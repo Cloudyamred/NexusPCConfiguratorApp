@@ -527,15 +527,22 @@ export function SandboxPage() {
   const handleLoadTemplate = useCallback(
     (templateId: string) => {
       const template = templates.find((t) => t.id === templateId);
-      if (!template) return;
+      if (!template) {
+        console.log("Template not found:", templateId, "Available:", templates.map(t => t.id));
+        return;
+      }
 
-      // Clear
+      // Clear all state
       setNodes([]);
       setEdges([]);
+      setGroupMeta({});
       nodeComponentMapRef.current = {};
 
       const cx = (-panOffset.x + window.innerWidth / 2) / zoom;
       const cy = (-panOffset.y + window.innerHeight / 2) / zoom;
+
+      // Determine if this is a Micro PC layout
+      const isMicroPC = template.layout === "micro_pc";
 
       const positions: Record<string, { x: number; y: number }> = {
         motherboard: { x: cx, y: cy },
@@ -557,6 +564,9 @@ export function SandboxPage() {
 
       Object.entries(template.components).forEach(([category, componentId]) => {
         const comp = components.find((c) => c.id === componentId);
+        if (!comp) {
+          console.log("Template component not found in catalog:", componentId, "for category:", category);
+        }
         const pos = positions[category] || { x: cx + Math.random() * 200, y: cy + Math.random() * 200 };
 
         let subType: string | undefined;
@@ -581,15 +591,19 @@ export function SandboxPage() {
 
       setNodes(newNodes);
 
+      // Build edge definitions based on what nodes exist in the template
       const edgeDefs = [
         { src: "cpu", srcP: "cpu-mobo", tgt: "motherboard", tgtP: "mobo-cpu" },
         { src: "ram", srcP: "ram-mobo", tgt: "motherboard", tgtP: "mobo-ram" },
         { src: "gpu", srcP: "gpu-mobo", tgt: "motherboard", tgtP: "mobo-gpu" },
         { src: "storage", srcP: "storage-mobo", tgt: "motherboard", tgtP: "mobo-storage" },
-        { src: "motherboard", srcP: "mobo-case", tgt: "case", tgtP: "case-mobo" },
-        { src: "motherboard", srcP: "mobo-psu", tgt: "psu", tgtP: "psu-mobo" },
-        { src: "cpu_cooler", srcP: "cooler-cpu", tgt: "cpu", tgtP: "cpu-cooler" },
-        { src: "case_fan", srcP: "fan-case", tgt: "case", tgtP: "case-fan-port" },
+        // These only apply to non-Micro PC builds (standard builds with separate case/PSU/cooler)
+        ...(!isMicroPC ? [
+          { src: "motherboard", srcP: "mobo-case", tgt: "case", tgtP: "case-mobo" },
+          { src: "motherboard", srcP: "mobo-psu", tgt: "psu", tgtP: "psu-mobo" },
+          { src: "cpu_cooler", srcP: "cooler-cpu", tgt: "cpu", tgtP: "cpu-cooler" },
+          { src: "case_fan", srcP: "fan-case", tgt: "case", tgtP: "case-fan-port" },
+        ] : []),
         { src: "monitor", srcP: "monitor-gpu", tgt: "gpu", tgtP: "gpu-monitor" },
       ];
 
@@ -610,9 +624,24 @@ export function SandboxPage() {
       });
 
       setEdges(newEdges);
-      setTimeout(() => triggerCalculation(), 600);
+
+      // Set group metadata with template name and matching category
+      const moboNodeId = nodeIdMap["motherboard"];
+      if (moboNodeId) {
+        const categoryName = template.name === "Gaming" ? "Gaming"
+          : template.name === "Workstation" ? "Workstation"
+          : template.name === "Daily Use" ? "Daily Use"
+          : "";
+        setGroupMeta({ [moboNodeId]: { name: template.name, category: categoryName } });
+      }
+
+      console.log(`Template "${templateId}" loaded: ${newNodes.length} nodes, ${newEdges.length} edges`);
+      setTimeout(() => {
+        triggerCalculation();
+        fitToView();
+      }, 600);
     },
-    [templates, components, addNode, panOffset, zoom, triggerCalculation]
+    [templates, components, panOffset, zoom, triggerCalculation, fitToView]
   );
 
   // ── Node dragging (individual node only) ──
