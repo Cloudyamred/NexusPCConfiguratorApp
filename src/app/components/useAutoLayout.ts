@@ -33,8 +33,10 @@ function nodeHeight(node: PCNodeState): number {
 export function computeTidyLayout(
   nodes: PCNodeState[],
   edges: EdgeState[]
-): Record<string, { x: number; y: number }> {
+): { positions: Record<string, { x: number; y: number }>; order: Record<string, number> } {
   const positions: Record<string, { x: number; y: number }> = {};
+  const order: Record<string, number> = {};
+  let orderIndex = 0;
   const groups = findAllGroups(nodes, edges);
   const groupedIds = new Set(groups.flat());
 
@@ -54,6 +56,7 @@ export function computeTidyLayout(
     const queue: string[] = [anchorId];
     colMap.set(anchorId, 0);
     visited.add(anchorId);
+    order[anchorId] = orderIndex++;
 
     while (queue.length > 0) {
       const parentId = queue.shift()!;
@@ -88,6 +91,7 @@ export function computeTidyLayout(
         colMap.set(neighborId, parentCol + direction);
         visited.add(neighborId);
         queue.push(neighborId);
+        order[neighborId] = orderIndex++;
       }
     }
 
@@ -96,6 +100,7 @@ export function computeTidyLayout(
       if (!visited.has(nid)) {
         colMap.set(nid, 0);
         visited.add(nid);
+        order[nid] = orderIndex++;
       }
     }
 
@@ -169,6 +174,7 @@ export function computeTidyLayout(
     let y = 0;
     for (const node of soloNodes) {
       positions[node.id] = { x, y };
+      order[node.id] = orderIndex++;
       x += NODE_WIDTH + COL_GAP;
     }
     globalOffsetX = x + GROUP_GAP;
@@ -185,11 +191,12 @@ export function computeTidyLayout(
 
     for (const router of routerNodes) {
       positions[router.id] = { x: rx, y: routerY };
+      order[router.id] = orderIndex++;
       rx += NODE_WIDTH + COL_GAP;
     }
   }
 
-  return positions;
+  return { positions, order };
 }
 
 /**
@@ -202,13 +209,13 @@ export function useAutoLayout(
   setNodes: React.Dispatch<React.SetStateAction<PCNodeState[]>>,
   pushUndo: () => void
 ) {
-  return useCallback(() => {
+  return useCallback((): Record<string, number> => {
     const currentNodes = nodesRef.current;
     const currentEdges = edgesRef.current;
-    if (currentNodes.length === 0) return;
+    if (currentNodes.length === 0) return {};
 
     pushUndo();
-    const positions = computeTidyLayout(currentNodes, currentEdges);
+    const { positions, order } = computeTidyLayout(currentNodes, currentEdges);
 
     setNodes((prev) =>
       prev.map((n) => {
@@ -217,5 +224,7 @@ export function useAutoLayout(
         return n;
       })
     );
+
+    return order;
   }, [nodesRef, edgesRef, setNodes, pushUndo]);
 }

@@ -336,6 +336,9 @@ function filterByCompatibility(
 interface PCNodeProps {
   node: PCNodeState;
   zoom: number;
+  isDragging: boolean;
+  isAnimatingLayout?: boolean;
+  layoutIndex?: number;
   onComponentSelect: (nodeId: string, componentId: string) => void;
   onDelete: (nodeId: string) => void;
   onDragStart: (nodeId: string, e: React.MouseEvent) => void;
@@ -344,7 +347,6 @@ interface PCNodeProps {
   onDisconnectPort?: (nodeId: string, portId: string) => void;
   portStates: Record<string, string>;
   connectedSpecs?: ConnectedSpecs;
-  isDragging?: boolean;
   /** Port ID to show magnetic snap glow on (when edge is being dragged nearby) */
   snapGlowPortId?: string;
   /** Tutorial halo type: 'card' = glow the whole node card, 'ports' = glow specific port handles */
@@ -359,6 +361,9 @@ export const NODE_HEADER_HEIGHT = 44;
 export const PCNode = memo(function PCNode({
   node,
   zoom,
+  isDragging,
+  isAnimatingLayout,
+  layoutIndex,
   onComponentSelect,
   onDelete,
   onDragStart,
@@ -367,7 +372,6 @@ export const PCNode = memo(function PCNode({
   onDisconnectPort,
   portStates,
   connectedSpecs,
-  isDragging,
   snapGlowPortId,
   tutorialHalo,
   tutorialHaloPortIds,
@@ -519,7 +523,15 @@ export const PCNode = memo(function PCNode({
       transition={
         isDragging
           ? { duration: 0 }
-          : { type: "spring", stiffness: 500, damping: 30, mass: 0.8 }
+          : isAnimatingLayout
+            ? {
+                type: "spring",
+                stiffness: 80,
+                damping: 18,
+                mass: 1,
+                delay: (layoutIndex ?? 0) * 0.04,
+              }
+            : { type: "spring", stiffness: 500, damping: 30, mass: 0.8 }
       }
     >
       <div

@@ -39,6 +39,10 @@ export function SandboxPage() {
   const [buildResults, setBuildResults] = useState<BuildResult[]>([]);
   const [showShortcuts, setShowShortcuts] = useState(false);
 
+  // ── Tidy layout animation state ──
+  const [layoutAnimating, setLayoutAnimating] = useState(false);
+  const [layoutOrderMap, setLayoutOrderMap] = useState<Record<string, number>>({});
+
   // ── Build persistence (save/load) ──
   const [saveLoadOpen, setSaveLoadOpen] = useState(false);
   const [savedBuilds, setSavedBuilds] = useState<any[]>([]);
@@ -315,8 +319,18 @@ export function SandboxPage() {
 
   // ── Tidy auto-layout (BFS tree from motherboard anchors) ──
   const handleTidyRaw = useAutoLayout(nodesRef, edgesRef, setNodes, pushUndo);
+  const layoutAnimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handleTidy = useCallback(() => {
-    handleTidyRaw();
+    const orderMap = handleTidyRaw();
+    setLayoutOrderMap(orderMap);
+    setLayoutAnimating(true);
+    // Clear animation flag after the longest stagger has settled
+    if (layoutAnimTimerRef.current) clearTimeout(layoutAnimTimerRef.current);
+    const maxDelay = Object.keys(orderMap).length * 40 + 600; // 40ms per node + spring settle
+    layoutAnimTimerRef.current = setTimeout(() => {
+      setLayoutAnimating(false);
+      setLayoutOrderMap({});
+    }, maxDelay);
     setTimeout(fitToView, 50);
   }, [handleTidyRaw, fitToView]);
 
@@ -1109,6 +1123,8 @@ export function SandboxPage() {
                 node={node}
                 zoom={zoom}
                 isDragging={gestureState.draggingNodeIds.has(node.id)}
+                isAnimatingLayout={layoutAnimating}
+                layoutIndex={layoutOrderMap[node.id] ?? 0}
                 onComponentSelect={handleComponentSelect}
                 onDelete={handleDeleteNode}
                 onDragStart={gestureState.handleNodeDragStart}
