@@ -1,9 +1,9 @@
-import { useState, useCallback, useEffect, useRef, useMemo } from "react";
-import { PCNode, getNodePorts, NODE_WIDTH, NODE_HEADER_HEIGHT, type PCNodeState, type PortDef } from "./PCNode";
-import { Dashboard, type NetworkInfo } from "./Dashboard";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import { PCNode, getNodePorts, NODE_WIDTH, NODE_HEADER_HEIGHT, type PCNodeState, type PortDef, type ConnectedSpecs } from "./PCNode";
+import { Dashboard, type NetworkInfo, type BuildResult } from "./Dashboard";
 import { AddPCPopup } from "./AddPCPopup";
 import { CanvasContextMenu } from "./CanvasContextMenu";
-import { useStore, getComponentById, type CalculationResult } from "./store";
+import { useStore, getComponentById } from "./store";
 import { calculateBuild } from "./api";
 import { Maximize2, Keyboard, GripHorizontal, Wifi, ChevronDown } from "lucide-react";
 
@@ -107,7 +107,7 @@ export function SandboxPage() {
   const [edges, setEdges] = useState<EdgeState[]>([]);
   const [dashboardOpen, setDashboardOpen] = useState(true);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
-  const [calcResult, setCalcResult] = useState<CalculationResult | null>(null);
+  const [buildResults, setBuildResults] = useState<BuildResult[]>([]);
   const [showShortcuts, setShowShortcuts] = useState(false);
 
   // Group metadata: name + category per group (keyed by anchor node ID)
@@ -267,6 +267,42 @@ export function SandboxPage() {
   // ── Connected groups (for rendering group backgrounds) ──
   const connectedGroups = useMemo(() => findAllGroups(nodes, edges), [nodes, edges]);
 
+  // ── Connected specs per node (for dropdown filtering) ──
+  // For each node, look at edges to find connected nodes with selected components,
+  // and gather their specs keyed by category.
+  const nodeConnectedSpecs = useMemo(() => {
+    const result: Record<string, ConnectedSpecs> = {};
+    nodes.forEach((node) => {
+      const specs: ConnectedSpecs = {};
+      // Find all edges involving this node (skip group-network edges)
+      edges.forEach((edge) => {
+        if (edge.sourcePortId === "group-network" || edge.targetPortId === "group-network") return;
+        let neighborId: string | null = null;
+        if (edge.sourceNodeId === node.id) neighborId = edge.targetNodeId;
+        else if (edge.targetNodeId === node.id) neighborId = edge.sourceNodeId;
+        if (!neighborId) return;
+
+        const neighborCompId = nodeComponentMapRef.current[neighborId];
+        if (!neighborCompId) return;
+
+        const neighborNode = nodes.find((n) => n.id === neighborId);
+        if (!neighborNode) return;
+
+        const neighborComp = components.find((c) => c.id === neighborCompId);
+        if (!neighborComp) return;
+
+        // Key by the neighbor's category. If multiple of same category, first wins.
+        if (!specs[neighborNode.category]) {
+          specs[neighborNode.category] = neighborComp.specs;
+        }
+      });
+      if (Object.keys(specs).length > 0) {
+        result[node.id] = specs;
+      }
+    });
+    return result;
+  }, [nodes, edges, components]);
+
   // ── Group anchor: find the stable "primary" node for each group (prefer motherboard, else smallest id) ──
   const groupAnchors = useMemo(() => {
     return connectedGroups.map((group) => {
@@ -342,50 +378,117 @@ export function SandboxPage() {
   const triggerCalculation = useCallback(() => {
     if (calcTimeoutRef.current) clearTimeout(calcTimeoutRef.current);
     calcTimeoutRef.current = setTimeout(async () => {
-      const ids = Object.values(nodeComponentMapRef.current).filter(Boolean);
-      if (ids.length === 0) {
-        setCalcResult({
-          total_price_usd: 0,
-          total_wattage: 0,
-          estimated_voltage: 120,
-          performance: { gaming: 0, workstation: 0, daily: 0 },
-          big_score: 0,
-          compatibility_issues: [],
+      const currentNodes = nodesRef.current;
+      const currentEdges = edgesRef.current;
+      const currentGroups = findAllGroups(currentNodes, currentEdges);
+
+      // Also find ungrouped nodes with components (single nodes not in any group)
+      const groupedNodeIds = new Set(currentGroups.flat());
+      const ungroupedWithComps = currentNodes.filter(
+        (n) => !groupedNodeIds.has(n.id) && nodeComponentMapRef.current[n.id] && n.category !== "router"
+      );
+
+      // Build list of groups to calculate
+      const groupsToCalc: { nodeIds: string[]; anchor: string; name: string; category: string }[] = [];
+
+      currentGroups.forEach((group) => {
+        const anchor = group.find((id) => currentNodes.find((n) => n.id === id && n.category === "motherboard")) || group[0];
+        const meta = groupMeta[anchor] || { name: `Build ${groupsToCalc.length + 1}`, category: "" };
+        groupsToCalc.push({ nodeIds: group, anchor, name: meta.name, category: meta.category });
+      });
+
+      // Treat each ungrouped node as its own "build"
+      ungroupedWithComps.forEach((n) => {
+        groupsToCalc.push({
+          nodeIds: [n.id],
+          anchor: n.id,
+          name: `${n.category.charAt(0).toUpperCase() + n.category.slice(1)} (solo)`,
+          category: "",
         });
-        setEdges((prev) => {
-          const updated = prev.map((e) => ({ ...e, compatible: null as boolean | null }));
-          return updated;
-        });
+      });
+
+      if (groupsToCalc.length === 0) {
+        setBuildResults([]);
+        setEdges((prev) => prev.map((e) => ({ ...e, compatible: null as boolean | null })));
         return;
       }
+
       try {
-        const res = await calculateBuild(ids);
-        if (res.status === "ok") {
-          setCalcResult(res.data);
+        // Calculate each group in parallel
+        const allEdgeUpdates: Map<string, boolean | null> = new Map();
+        const results: BuildResult[] = [];
 
-          // Update edge compatibility
-          setEdges((prev) => {
-            const updated = prev.map((e) => {
-              const srcCompId = nodeComponentMapRef.current[e.sourceNodeId];
-              const tgtCompId = nodeComponentMapRef.current[e.targetNodeId];
-              if (!srcCompId || !tgtCompId) return { ...e, compatible: null };
+        await Promise.all(
+          groupsToCalc.map(async (group) => {
+            const compIds = group.nodeIds
+              .map((nid) => nodeComponentMapRef.current[nid])
+              .filter(Boolean);
 
-              const issues = res.data.compatibility_issues ?? [];
-              const hasIssue = issues.some(
-                (iss: any) =>
-                  (iss.source_component === srcCompId && iss.target_component === tgtCompId) ||
-                  (iss.source_component === tgtCompId && iss.target_component === srcCompId)
-              );
-              return { ...e, compatible: !hasIssue };
-            });
-            return updated;
-          });
-        }
+            if (compIds.length === 0) {
+              results.push({
+                groupId: group.anchor,
+                name: group.name,
+                category: group.category,
+                result: {
+                  total_price_usd: 0,
+                  total_wattage: 0,
+                  estimated_voltage: 120,
+                  performance: { gaming: 0, workstation: 0, daily: 0 },
+                  big_score: 0,
+                  compatibility_issues: [],
+                },
+              });
+              return;
+            }
+
+            const res = await calculateBuild(compIds);
+            if (res.status === "ok") {
+              results.push({
+                groupId: group.anchor,
+                name: group.name,
+                category: group.category,
+                result: res.data,
+              });
+
+              // Compute edge compatibility for this group's edges
+              const groupNodeSet = new Set(group.nodeIds);
+              currentEdges.forEach((e) => {
+                if (groupNodeSet.has(e.sourceNodeId) && groupNodeSet.has(e.targetNodeId)) {
+                  const srcCompId = nodeComponentMapRef.current[e.sourceNodeId];
+                  const tgtCompId = nodeComponentMapRef.current[e.targetNodeId];
+                  if (!srcCompId || !tgtCompId) {
+                    allEdgeUpdates.set(e.id, null);
+                    return;
+                  }
+                  const issues = res.data.compatibility_issues ?? [];
+                  const hasIssue = issues.some(
+                    (iss: any) =>
+                      (iss.source_component === srcCompId && iss.target_component === tgtCompId) ||
+                      (iss.source_component === tgtCompId && iss.target_component === srcCompId)
+                  );
+                  allEdgeUpdates.set(e.id, !hasIssue);
+                }
+              });
+            }
+          })
+        );
+
+        setBuildResults(results);
+
+        // Apply all edge compatibility updates at once
+        setEdges((prev) =>
+          prev.map((e) => {
+            if (allEdgeUpdates.has(e.id)) {
+              return { ...e, compatible: allEdgeUpdates.get(e.id) ?? null };
+            }
+            return e;
+          })
+        );
       } catch (err) {
         console.log("Calculation error:", err);
       }
     }, 500);
-  }, []);
+  }, [groupMeta]);
 
   // ── Component select handler ──
   const handleComponentSelect = useCallback(
@@ -841,35 +944,35 @@ export function SandboxPage() {
 
   // ── Export ──
   const handleExport = useCallback(() => {
-    const compIds = Object.values(nodeComponentMapRef.current).filter(Boolean);
-    const selectedComps = compIds.map((id) => getComponentById(id)).filter(Boolean);
-
     let txt = "=== Nexus PC Build Export ===\n";
     txt += `Date: ${new Date().toLocaleString()}\n\n`;
 
-    selectedComps.forEach((comp) => {
-      if (!comp) return;
-      txt += `[${comp.category.toUpperCase()}] ${comp.name}\n`;
-      txt += `  Brand: ${comp.brand}\n`;
-      txt += `  Price: $${comp.price_usd}\n\n`;
-    });
-
-    if (calcResult) {
-      txt += `=== Summary ===\n`;
-      txt += `Total Price: $${calcResult.total_price_usd}\n`;
-      txt += `Est. Wattage: ${calcResult.total_wattage}W\n`;
-      txt += `Est. Voltage: ${calcResult.estimated_voltage}V\n`;
-      txt += `Big Score: ${calcResult.big_score}\n`;
-      txt += `Gaming: ${calcResult.performance.gaming}%\n`;
-      txt += `Workstation: ${calcResult.performance.workstation}%\n`;
-      txt += `Daily Use: ${calcResult.performance.daily}%\n`;
-      if (calcResult.compatibility_issues.length > 0) {
-        txt += `\n=== Issues ===\n`;
-        calcResult.compatibility_issues.forEach((iss) => {
-          txt += `[${iss.severity}] ${iss.message}\n`;
+    // Export each build separately
+    buildResults.forEach((build, idx) => {
+      txt += `── ${build.name}${build.category ? ` (${build.category})` : ""} ──\n`;
+      txt += `Score: ${build.result.big_score}\n`;
+      txt += `Total Price: $${build.result.total_price_usd.toLocaleString()}\n`;
+      txt += `Est. Wattage: ${build.result.total_wattage}W\n`;
+      txt += `Gaming: ${build.result.performance.gaming}%\n`;
+      txt += `Workstation: ${build.result.performance.workstation}%\n`;
+      txt += `Daily Use: ${build.result.performance.daily}%\n`;
+      if (build.result.compatibility_issues.length > 0) {
+        txt += `Issues:\n`;
+        build.result.compatibility_issues.forEach((iss) => {
+          txt += `  [${iss.severity}] ${iss.message}\n`;
         });
       }
-    }
+      txt += "\n";
+    });
+
+    // List all components
+    txt += "── Components ──\n";
+    const compIds = Object.values(nodeComponentMapRef.current).filter(Boolean);
+    const selectedComps = compIds.map((id) => getComponentById(id)).filter(Boolean);
+    selectedComps.forEach((comp) => {
+      if (!comp) return;
+      txt += `[${comp.category.toUpperCase()}] ${comp.name} — $${comp.price_usd}\n`;
+    });
 
     const blob = new Blob([txt], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
@@ -878,7 +981,7 @@ export function SandboxPage() {
     a.download = "nexus-pc-build.txt";
     a.click();
     URL.revokeObjectURL(url);
-  }, [calcResult]);
+  }, [buildResults]);
 
   // ── Group header drag start ──
   const handleGroupDragStart = useCallback((groupNodeIds: string[], e: React.MouseEvent) => {
@@ -1223,6 +1326,7 @@ export function SandboxPage() {
             onPortMouseDown={handlePortMouseDown}
             onPortMouseUp={handlePortMouseUp}
             portStates={portStates[node.id] || {}}
+            connectedSpecs={nodeConnectedSpecs[node.id]}
           />
         ))}
       </div>
@@ -1298,7 +1402,7 @@ export function SandboxPage() {
       <Dashboard
         open={dashboardOpen}
         onToggle={() => setDashboardOpen((o) => !o)}
-        calcResult={calcResult}
+        buildResults={buildResults}
         onExport={handleExport}
         networkInfo={networkInfo}
       />

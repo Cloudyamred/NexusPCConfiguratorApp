@@ -1,4 +1,4 @@
-import { memo, useState, useCallback, useEffect } from "react";
+import { memo, useState, useCallback, useEffect, useMemo } from "react";
 import {
   Cpu, Server, Monitor, Layers, HardDrive, Zap, Box, Fan,
   Keyboard, Mouse, Palette, ChevronDown, X, Wifi,
@@ -76,7 +76,6 @@ export function getNodePorts(category: string, subType?: string): PortDef[] {
   switch (category) {
     case "motherboard":
       if (subType === "Micro PC") {
-        // Micro PC includes case + PSU + cooler, only needs CPU/RAM/GPU/Storage
         ports.push(
           { id: "mobo-cpu", label: "CPU", type: "mandatory", side: "left" },
           { id: "mobo-ram", label: "RAM", type: "mandatory", side: "left" },
@@ -155,6 +154,115 @@ export interface PCNodeState {
   y: number;
 }
 
+// Specs from connected nodes (keyed by their category)
+export type ConnectedSpecs = Record<string, Record<string, any>>;
+
+/**
+ * Filter components based on compatibility with connected node specs.
+ * Returns the subset of `comps` that are compatible.
+ */
+function filterByCompatibility(
+  category: string,
+  comps: ComponentData[],
+  connected: ConnectedSpecs
+): ComponentData[] {
+  if (Object.keys(connected).length === 0) return comps;
+
+  return comps.filter((comp) => {
+    const s = comp.specs;
+
+    // CPU ↔ Motherboard: socket + memory_type
+    if (category === "cpu" && connected.motherboard) {
+      const mobo = connected.motherboard;
+      if (mobo.socket && s.socket !== mobo.socket) return false;
+      if (mobo.memory_type && s.memory_type !== mobo.memory_type) return false;
+    }
+
+    // Motherboard ↔ CPU: socket + memory_type
+    if (category === "motherboard" && connected.cpu) {
+      const cpu = connected.cpu;
+      if (cpu.socket && s.socket !== cpu.socket) return false;
+      if (cpu.memory_type && s.memory_type !== cpu.memory_type) return false;
+    }
+
+    // RAM ↔ Motherboard: type matches memory_type, sticks ≤ ram_slots
+    if (category === "ram" && connected.motherboard) {
+      const mobo = connected.motherboard;
+      if (mobo.memory_type && s.type !== mobo.memory_type) return false;
+      if (mobo.ram_slots && s.sticks > mobo.ram_slots) return false;
+    }
+
+    // Motherboard ↔ RAM
+    if (category === "motherboard" && connected.ram) {
+      const ram = connected.ram;
+      if (ram.type && s.memory_type !== ram.type) return false;
+    }
+
+    // GPU ↔ Case: length_mm ≤ max_gpu_length_mm
+    if (category === "gpu" && connected.case) {
+      const cs = connected.case;
+      if (cs.max_gpu_length_mm && s.length_mm > cs.max_gpu_length_mm) return false;
+    }
+
+    // GPU ↔ Motherboard: for Micro PC, filter by max_gpu_length_mm and gpu_size_class
+    if (category === "gpu" && connected.motherboard) {
+      const mobo = connected.motherboard;
+      if (mobo.max_gpu_length_mm && s.length_mm > mobo.max_gpu_length_mm) return false;
+      if (mobo.gpu_size_class && mobo.gpu_size_class !== "none" && s.gpu_size_class !== mobo.gpu_size_class) return false;
+      // Micro PC with no GPU slot at all
+      if (mobo.gpu_size_class === "none") return false;
+    }
+
+    // Case ↔ Motherboard: form factor support
+    if (category === "case" && connected.motherboard) {
+      const mobo = connected.motherboard;
+      if (mobo.form_factor && Array.isArray(s.supported_mobo_form_factors)) {
+        if (!s.supported_mobo_form_factors.includes(mobo.form_factor)) return false;
+      }
+    }
+
+    // Case ↔ PSU: form factor support
+    if (category === "case" && connected.psu) {
+      const psu = connected.psu;
+      if (psu.form_factor && Array.isArray(s.supported_psu_form_factors)) {
+        if (!s.supported_psu_form_factors.includes(psu.form_factor)) return false;
+      }
+    }
+
+    // PSU ↔ Case: form factor support
+    if (category === "psu" && connected.case) {
+      const cs = connected.case;
+      if (Array.isArray(cs.supported_psu_form_factors) && s.form_factor) {
+        if (!cs.supported_psu_form_factors.includes(s.form_factor)) return false;
+      }
+    }
+
+    // CPU Cooler ↔ CPU: socket support + TDP
+    if (category === "cpu_cooler" && connected.cpu) {
+      const cpu = connected.cpu;
+      if (cpu.socket && Array.isArray(s.supported_sockets)) {
+        if (!s.supported_sockets.includes(cpu.socket)) return false;
+      }
+    }
+
+    // CPU Cooler ↔ Case: height fits
+    if (category === "cpu_cooler" && connected.case) {
+      const cs = connected.case;
+      if (cs.max_cooler_height_mm && s.height_mm > cs.max_cooler_height_mm) return false;
+    }
+
+    // Motherboard ↔ Case (reverse direction — mobo choosing based on connected case)
+    if (category === "motherboard" && connected.case) {
+      const cs = connected.case;
+      if (Array.isArray(cs.supported_mobo_form_factors) && s.form_factor) {
+        if (!cs.supported_mobo_form_factors.includes(s.form_factor)) return false;
+      }
+    }
+
+    return true;
+  });
+}
+
 interface PCNodeProps {
   node: PCNodeState;
   zoom: number;
@@ -164,6 +272,7 @@ interface PCNodeProps {
   onPortMouseDown: (nodeId: string, portId: string, side: "left" | "right", e: React.MouseEvent) => void;
   onPortMouseUp: (nodeId: string, portId: string, side: "left" | "right") => void;
   portStates: Record<string, string>;
+  connectedSpecs?: ConnectedSpecs;
 }
 
 export const NODE_WIDTH = 240;
@@ -178,26 +287,32 @@ export const PCNode = memo(function PCNode({
   onPortMouseDown,
   onPortMouseUp,
   portStates,
+  connectedSpecs,
 }: PCNodeProps) {
   const { id, category, subType, selectedComponentId } = node;
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [selectedComp, setSelectedComp] = useState<ComponentData | null>(null);
-  const [availableComponents, setAvailableComponents] = useState<ComponentData[]>([]);
 
-  useEffect(() => {
+  // Get all components for this category + subType filter
+  const baseComponents = useMemo(() => {
     const comps = getComponentsByCategory(category);
     if (subType && category === "motherboard") {
-      setAvailableComponents(comps.filter((c) => c.specs.form_factor === subType));
+      return comps.filter((c) => c.specs.form_factor === subType);
     } else if (subType && category === "gpu") {
-      setAvailableComponents(comps.filter((c) => c.specs.gpu_size_class === subType));
+      return comps.filter((c) => c.specs.gpu_size_class === subType);
     } else if (subType && category === "cpu_cooler") {
-      setAvailableComponents(comps.filter((c) => c.specs.type === subType));
+      return comps.filter((c) => c.specs.type === subType);
     } else if (subType && category === "psu") {
-      setAvailableComponents(comps.filter((c) => c.specs.form_factor === subType));
-    } else {
-      setAvailableComponents(comps);
+      return comps.filter((c) => c.specs.form_factor === subType);
     }
+    return comps;
   }, [category, subType]);
+
+  // Apply compatibility filtering based on connected nodes
+  const availableComponents = useMemo(() => {
+    if (!connectedSpecs || Object.keys(connectedSpecs).length === 0) return baseComponents;
+    return filterByCompatibility(category, baseComponents, connectedSpecs);
+  }, [baseComponents, connectedSpecs, category]);
 
   useEffect(() => {
     if (selectedComponentId) {
@@ -232,6 +347,33 @@ export const PCNode = memo(function PCNode({
     return "#3b82f6";
   }
 
+  // Hint text showing filter context
+  const filterHint = useMemo(() => {
+    if (!connectedSpecs || Object.keys(connectedSpecs).length === 0) return null;
+    const hints: string[] = [];
+    if (category === "cpu" && connectedSpecs.motherboard) {
+      if (connectedSpecs.motherboard.socket) hints.push(connectedSpecs.motherboard.socket);
+      if (connectedSpecs.motherboard.memory_type) hints.push(connectedSpecs.motherboard.memory_type);
+    }
+    if (category === "ram" && connectedSpecs.motherboard) {
+      if (connectedSpecs.motherboard.memory_type) hints.push(connectedSpecs.motherboard.memory_type);
+    }
+    if (category === "cpu_cooler" && connectedSpecs.cpu) {
+      if (connectedSpecs.cpu.socket) hints.push(connectedSpecs.cpu.socket);
+    }
+    if (category === "psu" && connectedSpecs.case) {
+      const ffs = connectedSpecs.case.supported_psu_form_factors;
+      if (Array.isArray(ffs)) hints.push(ffs.join("/"));
+    }
+    if (category === "case" && connectedSpecs.motherboard) {
+      if (connectedSpecs.motherboard.form_factor) hints.push(connectedSpecs.motherboard.form_factor);
+    }
+    if (category === "motherboard" && connectedSpecs.cpu) {
+      if (connectedSpecs.cpu.socket) hints.push(connectedSpecs.cpu.socket);
+    }
+    return hints.length > 0 ? hints.join(" · ") : null;
+  }, [connectedSpecs, category]);
+
   return (
     <div
       className="absolute select-none"
@@ -263,6 +405,13 @@ export const PCNode = memo(function PCNode({
 
         {/* Body */}
         <div className="px-3 py-2">
+          {/* Filter hint badge */}
+          {filterHint && (
+            <div className="mb-1.5 px-2 py-0.5 rounded bg-teal-900/20 border border-teal-800/30 text-[9px] text-teal-400 truncate">
+              Filtered: {filterHint} ({availableComponents.length})
+            </div>
+          )}
+
           {/* Dropdown */}
           <div className="relative">
             <button
@@ -278,13 +427,19 @@ export const PCNode = memo(function PCNode({
                 style={{ zIndex: 100 }}
               >
                 {availableComponents.length === 0 ? (
-                  <div className="px-3 py-2 text-xs text-gray-500">No components available</div>
+                  <div className="px-3 py-2 text-xs text-gray-500">
+                    {baseComponents.length > 0
+                      ? "No compatible components (check connections)"
+                      : "No components available"}
+                  </div>
                 ) : (
                   availableComponents.map((comp) => (
                     <button
                       key={comp.id}
                       onClick={(e) => { e.stopPropagation(); handleSelect(comp); }}
-                      className="w-full text-left px-3 py-2 text-xs hover:bg-teal-900/40 transition-colors border-b border-gray-800 last:border-b-0"
+                      className={`w-full text-left px-3 py-2 text-xs hover:bg-teal-900/40 transition-colors border-b border-gray-800 last:border-b-0 ${
+                        selectedComp?.id === comp.id ? "bg-teal-900/30" : ""
+                      }`}
                     >
                       <div className="text-white font-medium">{comp.name}</div>
                       <div className="text-gray-500 text-[10px]">{comp.brand} &middot; ${comp.price_usd}</div>
@@ -326,7 +481,6 @@ export const PCNode = memo(function PCNode({
         const spacing = totalHeight / (leftPorts.length + 1);
         const top = NODE_HEADER_HEIGHT + spacing * (i + 1);
         const state = portStates[port.id];
-        // iGPU override: if this is mobo-gpu and state is blue (accessory), the port is dynamic
         const effectiveType = (category === "motherboard" && port.id === "mobo-gpu" && (state === "blue" || state === "blue-dash"))
           ? "accessory" as const
           : port.type;

@@ -187,7 +187,7 @@ app.get("/make-server-6a3a96ed/templates", async (c) => {
   }
 });
 
-// ─────────────────────────��───────────────────────────────────
+// ─────────────────────────────────────────────────────────────
 // GET NODE CONNECTION MAP
 // ─────────────────────────────────────────────────────────────
 app.get("/make-server-6a3a96ed/node-map", async (c) => {
@@ -223,13 +223,13 @@ app.post("/make-server-6a3a96ed/calculate", async (c) => {
       }});
     }
 
-    // Fetch all required data
-    const [allComponents, rules, weights, benchmarks, powerRules] = await kv.mget([
-      "catalog_components",
-      "logic_compatibility_rules",
-      "logic_performance_weights",
-      "logic_scoring_benchmarks",
-      "power_estimation_rules",
+    // Fetch all required data — use individual gets to avoid mget ordering issues
+    const [allComponents, rules, weights, benchmarks, powerRules] = await Promise.all([
+      kv.get("catalog_components"),
+      kv.get("logic_compatibility_rules"),
+      kv.get("logic_performance_weights"),
+      kv.get("logic_scoring_benchmarks"),
+      kv.get("power_estimation_rules"),
     ]);
 
     if (!allComponents) {

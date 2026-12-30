@@ -1,7 +1,8 @@
-import { memo } from "react";
+import { memo, useState, useMemo } from "react";
 import {
   Info, Zap, DollarSign, Download, BarChart3,
-  ChevronRight, ChevronLeft, Gauge, Wifi,
+  ChevronRight, ChevronLeft, Gauge, Wifi, ChevronDown, ChevronUp,
+  Layers,
 } from "lucide-react";
 import type { CalculationResult } from "./store";
 
@@ -11,10 +12,17 @@ export interface NetworkInfo {
   routerName: string | null;
 }
 
+export interface BuildResult {
+  groupId: string;
+  name: string;
+  category: string;
+  result: CalculationResult;
+}
+
 interface DashboardProps {
   open: boolean;
   onToggle: () => void;
-  calcResult: CalculationResult | null;
+  buildResults: BuildResult[];
   onExport: () => void;
   networkInfo?: NetworkInfo | null;
 }
@@ -37,7 +45,7 @@ function PerformanceBar({ label, value, color }: { label: string; value: number;
         <span className="text-gray-400">{label}</span>
         <span className="text-white font-mono">{value}%</span>
       </div>
-      <div className="w-full bg-gray-800 rounded-full h-2.5 overflow-hidden">
+      <div className="w-full bg-gray-800 rounded-full h-2 overflow-hidden">
         <div
           className="h-full rounded-full transition-all duration-700 ease-out"
           style={{ width: `${value}%`, background: color }}
@@ -47,11 +55,10 @@ function PerformanceBar({ label, value, color }: { label: string; value: number;
   );
 }
 
-// Internet speed tier bars
 const speedTiers = [
-  { label: "4K Streaming", minMbps: 201, maxMbps: 1000, color: "#22c55e", icon: "4K" },
-  { label: "Heavy Work", minMbps: 51, maxMbps: 200, color: "#f59e0b", icon: "HW" },
-  { label: "Light Work", minMbps: 0, maxMbps: 50, color: "#3b82f6", icon: "LW" },
+  { label: "4K Streaming", minMbps: 201, maxMbps: 1000, color: "#22c55e" },
+  { label: "Heavy Work", minMbps: 51, maxMbps: 200, color: "#f59e0b" },
+  { label: "Light Work", minMbps: 0, maxMbps: 50, color: "#3b82f6" },
 ];
 
 function SpeedTierBar({ label, minMbps, maxMbps, color, active, perBuildSpeed }: {
@@ -82,15 +89,107 @@ function SpeedTierBar({ label, minMbps, maxMbps, color, active, perBuildSpeed }:
   );
 }
 
-export const Dashboard = memo(function Dashboard({ open, onToggle, calcResult, onExport, networkInfo }: DashboardProps) {
-  const r = calcResult ?? {
-    total_price_usd: 0,
-    total_wattage: 0,
-    estimated_voltage: 120,
-    performance: { gaming: 0, workstation: 0, daily: 0 },
-    big_score: 0,
-    compatibility_issues: [],
-  };
+// Category badge colors
+const CATEGORY_COLORS: Record<string, string> = {
+  Gaming: "#f59e0b",
+  Workstation: "#8b5cf6",
+  "Daily Use": "#14b8a6",
+};
+
+function BuildSection({ build, defaultOpen }: { build: BuildResult; defaultOpen: boolean }) {
+  const [expanded, setExpanded] = useState(defaultOpen);
+  const r = build.result;
+  const catColor = CATEGORY_COLORS[build.category] || "#6b7280";
+
+  return (
+    <div className="bg-gray-900/60 border border-gray-800 rounded-lg overflow-hidden">
+      {/* Build header */}
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="w-full flex items-center gap-2 px-3 py-2 hover:bg-gray-800/40 transition-colors"
+      >
+        <div className="w-1.5 h-8 rounded-full" style={{ background: catColor }} />
+        <div className="flex-1 text-left">
+          <div className="text-xs font-semibold text-white">{build.name}</div>
+          <div className="text-[10px] text-gray-500 flex items-center gap-2">
+            {build.category && (
+              <span style={{ color: catColor }}>{build.category}</span>
+            )}
+            <span>Score: {r.big_score}</span>
+            <span>&middot;</span>
+            <span>${r.total_price_usd.toLocaleString()}</span>
+          </div>
+        </div>
+        {expanded ? <ChevronUp className="w-3.5 h-3.5 text-gray-500" /> : <ChevronDown className="w-3.5 h-3.5 text-gray-500" />}
+      </button>
+
+      {expanded && (
+        <div className="px-3 pb-3 space-y-3 border-t border-gray-800">
+          {/* Big Score */}
+          <div className="text-center pt-3">
+            <div className="text-4xl font-black tabular-nums" style={{ color: "#008080" }}>
+              {r.big_score}
+            </div>
+            <div className="text-[9px] text-gray-500 uppercase tracking-widest mt-0.5">Score</div>
+          </div>
+
+          {/* Performance bars */}
+          <div className="space-y-2">
+            <PerformanceBar label="Gaming" value={r.performance.gaming} color="linear-gradient(90deg, #f59e0b, #ef4444)" />
+            <PerformanceBar label="Workstation" value={r.performance.workstation} color="linear-gradient(90deg, #6366f1, #8b5cf6)" />
+            <PerformanceBar label="Daily Use" value={r.performance.daily} color="linear-gradient(90deg, #14b8a6, #06b6d4)" />
+          </div>
+
+          {/* Power */}
+          <div className="flex justify-between items-center text-xs">
+            <span className="text-gray-400 flex items-center gap-1"><Zap className="w-3 h-3 text-amber-400" /> Power</span>
+            <span className="font-bold text-amber-400 font-mono">{r.total_wattage}W</span>
+          </div>
+
+          {/* Price */}
+          <div className="flex justify-between items-center text-xs">
+            <span className="text-gray-400 flex items-center gap-1"><DollarSign className="w-3 h-3 text-emerald-400" /> Price</span>
+            <span className="font-bold text-emerald-400 font-mono">${r.total_price_usd.toLocaleString()}</span>
+          </div>
+
+          {/* Compatibility Issues */}
+          {r.compatibility_issues.length > 0 && (
+            <div className="bg-red-950/20 border border-red-900/40 rounded p-2">
+              <div className="text-[10px] font-semibold text-red-400 mb-1">
+                Issues ({r.compatibility_issues.length})
+              </div>
+              <div className="space-y-1 max-h-28 overflow-y-auto">
+                {r.compatibility_issues.map((issue, i) => (
+                  <div key={i} className="text-[9px] text-red-300 bg-red-950/30 rounded p-1">
+                    <span className="text-red-500 font-bold">[{issue.severity}]</span> {issue.message}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults, onExport, networkInfo }: DashboardProps) {
+  // Combined totals across all builds
+  const totals = useMemo(() => {
+    if (buildResults.length === 0) {
+      return {
+        totalPrice: 0,
+        totalWattage: 0,
+        avgScore: 0,
+        totalIssues: 0,
+      };
+    }
+    const totalPrice = buildResults.reduce((sum, b) => sum + b.result.total_price_usd, 0);
+    const totalWattage = buildResults.reduce((sum, b) => sum + b.result.total_wattage, 0);
+    const avgScore = Math.round(buildResults.reduce((sum, b) => sum + b.result.big_score, 0) / buildResults.length);
+    const totalIssues = buildResults.reduce((sum, b) => sum + b.result.compatibility_issues.length, 0);
+    return { totalPrice, totalWattage, avgScore, totalIssues };
+  }, [buildResults]);
 
   const perBuildSpeed = networkInfo && networkInfo.connectedBuilds > 0
     ? Math.round(networkInfo.maxSpeedMbps / networkInfo.connectedBuilds)
@@ -114,79 +213,70 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, calcResult, o
         }`}
         style={{ width: 300 }}
       >
-        <div className="p-4 space-y-5">
+        <div className="p-4 space-y-4">
           <h2 className="text-sm font-bold text-white tracking-wider uppercase flex items-center gap-2">
             <Gauge className="w-4 h-4 text-teal-400" />
             Dashboard
           </h2>
 
-          {/* Performance Calculator */}
-          <div className="bg-gray-900/60 border border-gray-800 rounded-lg p-3">
-            <div className="flex items-center gap-2 mb-3">
-              <BarChart3 className="w-4 h-4 text-teal-400" />
-              <span className="text-xs font-semibold text-white">Performance Calculator</span>
-              <InfoTooltip text="Big score & Graph: the score based on performance compability" />
-            </div>
-
-            {/* Big Score */}
-            <div className="text-center mb-4">
-              <div
-                className="text-5xl font-black tabular-nums"
-                style={{ color: "#008080" }}
-              >
-                {r.big_score}
+          {/* Combined Summary (show when multiple builds) */}
+          {buildResults.length > 1 && (
+            <div className="bg-gray-900/60 border border-gray-800 rounded-lg p-3">
+              <div className="flex items-center gap-2 mb-2">
+                <Layers className="w-3.5 h-3.5 text-teal-400" />
+                <span className="text-[10px] font-semibold text-white uppercase tracking-wider">
+                  All Builds ({buildResults.length})
+                </span>
               </div>
-              <div className="text-[10px] text-gray-500 uppercase tracking-widest mt-1">Big Score</div>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="text-center">
+                  <div className="text-lg font-black text-teal-400 font-mono">{totals.avgScore}</div>
+                  <div className="text-[8px] text-gray-500 uppercase">Avg Score</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-lg font-black text-emerald-400 font-mono">${totals.totalPrice.toLocaleString()}</div>
+                  <div className="text-[8px] text-gray-500 uppercase">Total</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-lg font-black text-amber-400 font-mono">{totals.totalWattage}W</div>
+                  <div className="text-[8px] text-gray-500 uppercase">Power</div>
+                </div>
+              </div>
+              {totals.totalIssues > 0 && (
+                <div className="mt-2 text-center text-[10px] text-red-400">
+                  {totals.totalIssues} compatibility issue{totals.totalIssues !== 1 ? "s" : ""} across all builds
+                </div>
+              )}
             </div>
+          )}
 
-            {/* 3 bars */}
-            <div className="space-y-3">
-              <PerformanceBar label="Gaming" value={r.performance.gaming} color="linear-gradient(90deg, #f59e0b, #ef4444)" />
-              <PerformanceBar label="Workstation" value={r.performance.workstation} color="linear-gradient(90deg, #6366f1, #8b5cf6)" />
-              <PerformanceBar label="Daily Use" value={r.performance.daily} color="linear-gradient(90deg, #14b8a6, #06b6d4)" />
-            </div>
-          </div>
-
-          {/* Power Calculator */}
-          <div className="bg-gray-900/60 border border-gray-800 rounded-lg p-3">
-            <div className="flex items-center gap-2 mb-3">
-              <Zap className="w-4 h-4 text-amber-400" />
-              <span className="text-xs font-semibold text-white">Power Calculator</span>
-              <InfoTooltip text="Est Watt, Est Voltage: the Power based on performance compability" />
-            </div>
-
+          {/* Per-build sections */}
+          {buildResults.length > 0 ? (
             <div className="space-y-2">
-              <div className="flex justify-between items-center">
-                <span className="text-xs text-gray-400">Estimated Watt</span>
-                <span className="text-sm font-bold text-amber-400 font-mono">{r.total_wattage} W</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-xs text-gray-400">Estimated Voltage</span>
-                <span className="text-sm font-bold text-purple-400 font-mono">{r.estimated_voltage} V</span>
+              {buildResults.map((build, i) => (
+                <BuildSection
+                  key={build.groupId}
+                  build={build}
+                  defaultOpen={buildResults.length === 1 || i === 0}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="bg-gray-900/60 border border-gray-800 rounded-lg p-4 text-center">
+              <BarChart3 className="w-8 h-8 text-gray-700 mx-auto mb-2" />
+              <div className="text-xs text-gray-500">No builds on canvas</div>
+              <div className="text-[10px] text-gray-600 mt-1">
+                Add components and connect them to see performance & power stats
               </div>
             </div>
-          </div>
-
-          {/* Price Estimation */}
-          <div className="bg-gray-900/60 border border-gray-800 rounded-lg p-3">
-            <div className="flex items-center gap-2 mb-3">
-              <DollarSign className="w-4 h-4 text-emerald-400" />
-              <span className="text-xs font-semibold text-white">Price Estimation</span>
-            </div>
-            <div className="text-center">
-              <div className="text-4xl font-black text-emerald-400 font-mono">
-                ${r.total_price_usd.toLocaleString()}
-              </div>
-              <div className="text-[10px] text-gray-500 uppercase tracking-widest mt-1">USD Total</div>
-            </div>
-          </div>
+          )}
 
           {/* Internet Speed Estimation */}
           <div className="bg-gray-900/60 border border-gray-800 rounded-lg p-3">
             <div className="flex items-center gap-2 mb-3">
               <Wifi className="w-4 h-4 text-cyan-400" />
               <span className="text-xs font-semibold text-white">Internet Speed</span>
-              <InfoTooltip text="Estimated per-build bandwidth based on connected router and number of connected PC builds. Add a Router/WiFi node and connect it to case network ports." />
+              <InfoTooltip text="Estimated per-build bandwidth based on connected router and number of connected PC builds. Add a Router/WiFi node and connect it to group network ports." />
             </div>
 
             {networkInfo && networkInfo.maxSpeedMbps > 0 ? (
@@ -221,27 +311,11 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, calcResult, o
               <div className="text-center py-3">
                 <div className="text-xs text-gray-600">No router connected</div>
                 <div className="text-[10px] text-gray-700 mt-1">
-                  Add a Router/WiFi node and connect it via Case network ports
+                  Add a Router/WiFi node and connect it via group network ports
                 </div>
               </div>
             )}
           </div>
-
-          {/* Compatibility Issues */}
-          {r.compatibility_issues.length > 0 && (
-            <div className="bg-red-950/20 border border-red-900/40 rounded-lg p-3">
-              <div className="text-xs font-semibold text-red-400 mb-2">
-                Compatibility Issues ({r.compatibility_issues.length})
-              </div>
-              <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                {r.compatibility_issues.map((issue, i) => (
-                  <div key={i} className="text-[10px] text-red-300 bg-red-950/30 rounded p-1.5">
-                    <span className="text-red-500 font-bold">[{issue.severity}]</span> {issue.message}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
 
           {/* Export */}
           <div className="bg-gray-900/60 border border-gray-800 rounded-lg p-3">
