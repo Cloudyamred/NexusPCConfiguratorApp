@@ -84,6 +84,24 @@ const iconMap: Record<string, React.ReactNode> = {
   router: <Wifi className="w-4 h-4" />,
 };
 
+// ── Category product images (Unsplash placeholders) ──
+const categoryImages: Record<string, string> = {
+  cpu: "https://images.unsplash.com/photo-1619105277499-af55be513778?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxjb21wdXRlciUyMENQVSUyMHByb2Nlc3NvciUyMGlzb2xhdGVkJTIwZGFyayUyMGJhY2tncm91bmR8ZW58MXx8fHwxNzcyNTAwMzYxfDA&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
+  motherboard: "https://images.unsplash.com/photo-1631642235713-a4a84b325f6b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtb3RoZXJib2FyZCUyMGNpcmN1aXQlMjBib2FyZCUyMHRlY2hub2xvZ3klMjBkYXJrfGVufDF8fHx8MTc3MjUwMDM3MHww&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
+  gpu: "https://images.unsplash.com/photo-1623815145664-6b4b468ed7c8?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxncmFwaGljcyUyMGNhcmQlMjBHUFUlMjBpc29sYXRlZCUyMGRhcmslMjBiYWNrZ3JvdW5kfGVufDF8fHx8MTc3MjUwMDM2Mnww&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
+  ram: "https://images.unsplash.com/photo-1585150368650-bd54e80828be?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxSQU0lMjBtZW1vcnklMjBzdGljayUyMGlzb2xhdGVkJTIwZGFyayUyMGJhY2tncm91bmR8ZW58MXx8fHwxNzcyNTAwMzYyfDA&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
+  storage: "https://images.unsplash.com/photo-1586187543706-b43086b30978?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxTU0QlMjBoYXJkJTIwZHJpdmUlMjBzdG9yYWdlJTIwZGV2aWNlJTIwZGFya3xlbnwxfHx8fDE3NzI1MDAzNzF8MA&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
+  psu: "https://images.unsplash.com/photo-1716062890647-60feae0609d0?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxjb21wdXRlciUyMHBvd2VyJTIwc3VwcGx5JTIwdW5pdCUyMFBTVSUyMGlzb2xhdGVkfGVufDF8fHx8MTc3MjUwMDM2M3ww&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
+  case: "https://images.unsplash.com/photo-1581013229140-6b76f8f70224?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxQQyUyMGNvbXB1dGVyJTIwY2FzZSUyMHRvd2VyJTIwaXNvbGF0ZWQlMjBkYXJrfGVufDF8fHx8MTc3MjUwMDM2M3ww&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
+  cpu_cooler: "https://images.unsplash.com/photo-1631199598811-6127460b7d98?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxDUFUlMjBjb29sZXIlMjBoZWF0c2luayUyMGZhbiUyMGlzb2xhdGVkJTIwZGFya3xlbnwxfHx8fDE3NzI1MDAzNjR8MA&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
+  case_fan: "https://images.unsplash.com/photo-1614508569207-3295ac89d75f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxjb21wdXRlciUyMGNhc2UlMjBmYW4lMjBSR0IlMjBpc29sYXRlZCUyMGRhcmt8ZW58MXx8fHwxNzcyNTAwMzY1fDA&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
+  rgb: "https://images.unsplash.com/photo-1603481546579-65d935ba9cdd?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxSR0IlMjBMRUQlMjBzdHJpcCUyMGxpZ2h0aW5nJTIwUEMlMjBkYXJrfGVufDF8fHx8MTc3MjUwMDM2NXww&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
+  monitor: "https://images.unsplash.com/photo-1628843391974-a2ef496b0a20?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxnYW1pbmclMjBtb25pdG9yJTIwZGlzcGxheSUyMHNjcmVlbiUyMGlzb2xhdGVkJTIwZGFya3xlbnwxfHx8fDE3NzI1MDAzNjV8MA&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
+  keyboard: "https://images.unsplash.com/photo-1658423594131-870bc585a9f2?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtZWNoYW5pY2FsJTIwa2V5Ym9hcmQlMjBSR0IlMjBiYWNrbGl0JTIwZGFya3xlbnwxfHx8fDE3NzI1MDAzNzF8MA&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
+  mouse: "https://images.unsplash.com/photo-1770795945641-b05670167c8f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxnYW1pbmclMjBtb3VzZSUyMGlzb2xhdGVkJTIwZGFyayUyMGJhY2tncm91bmR8ZW58MXx8fHwxNzcyNTAwMzY2fDA&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
+  router: "https://images.unsplash.com/photo-1767775776197-2696328efcfd?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHx3aWZpJTIwcm91dGVyJTIwaXNvbGF0ZWQlMjBkYXJrJTIwYmFja2dyb3VuZHxlbnwxfHx8fDE3NzI1MDAzNjZ8MA&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
+};
+
 const categoryLabels: Record<string, string> = {
   cpu: "CPU",
   motherboard: "Motherboard",
@@ -580,6 +598,27 @@ export const PCNode = memo(function PCNode({
           className="px-3 py-2"
           style={{ boxShadow: "inset 0 2px 6px rgba(0,0,0,0.2)" }}
         >
+          {/* Category product image */}
+          {categoryImages[category] && (
+            <div
+              className="mb-2 rounded-lg overflow-hidden"
+              style={{
+                background: "rgba(0,0,0,0.3)",
+                border: "1px solid rgba(255,255,255,0.06)",
+              }}
+            >
+              <img
+                src={categoryImages[category]}
+                alt={categoryLabels[category] || category}
+                className="w-full h-[72px] object-cover"
+                style={{ opacity: 0.85, mixBlendMode: "luminosity" }}
+                loading="lazy"
+                draggable={false}
+                onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+              />
+            </div>
+          )}
+
           {/* Filter hint badge */}
           {filterHint && (
             <div
@@ -719,7 +758,8 @@ export const PCNode = memo(function PCNode({
 
       {/* Left ports */}
       {leftPorts.map((port, i) => {
-        const totalHeight = selectedComp ? 180 : 80;
+        const imgOffset = categoryImages[category] ? 88 : 0;
+        const totalHeight = (selectedComp ? 180 : 80) + imgOffset;
         const spacing = totalHeight / (leftPorts.length + 1);
         const top = NODE_HEADER_HEIGHT + spacing * (i + 1);
         const state = portStates[port.id];
@@ -793,7 +833,8 @@ export const PCNode = memo(function PCNode({
 
       {/* Right ports */}
       {rightPorts.map((port, i) => {
-        const totalHeight = selectedComp ? 180 : 80;
+        const imgOffset = categoryImages[category] ? 88 : 0;
+        const totalHeight = (selectedComp ? 180 : 80) + imgOffset;
         const spacing = totalHeight / (rightPorts.length + 1);
         const top = NODE_HEADER_HEIGHT + spacing * (i + 1);
         const color = getPortColor(port.type, portStates[port.id]);
