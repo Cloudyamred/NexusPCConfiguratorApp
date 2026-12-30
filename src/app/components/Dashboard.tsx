@@ -243,7 +243,14 @@ function BuildSection({ build, defaultOpen }: { build: BuildResult; defaultOpen:
       >
         <div className="w-1.5 h-8 rounded-full" style={{ background: catColor }} />
         <div className="flex-1 text-left">
-          <div className="text-xs font-semibold text-white">{build.name}</div>
+          <div className="text-xs font-semibold text-white flex items-center gap-1.5">
+            {build.name}
+            <span onClick={(e) => e.stopPropagation()} className="inline-flex">
+              <RichInfoPopover>
+                <BuildInfoContent />
+              </RichInfoPopover>
+            </span>
+          </div>
           <div className="text-[10px] text-[var(--nx-text-faint)] flex items-center gap-2">
             {build.category && (
               <span style={{ color: catColor }}>{build.category}</span>

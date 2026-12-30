@@ -1618,28 +1618,44 @@ export function SandboxPage() {
         </AnimatePresence>
       </div>
 
-      {/* Top-left controls */}
-      <div className="absolute top-4 left-4 z-20 flex items-center gap-2 select-none">
-        {/* Zoom indicator */}
-        <div className="rounded-lg px-3 py-1.5 text-[10px]" style={{ background: "linear-gradient(180deg, #05404f, #022d38)", border: "1px solid var(--nx-border)", color: "var(--nx-text-muted)", boxShadow: "0 2px 8px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.05)" }}>
+      {/* Top-left controls — merged island */}
+      <div
+        className="absolute top-4 left-4 z-20 flex items-center select-none rounded-xl overflow-hidden"
+        style={{
+          background: "linear-gradient(180deg, #05404f, #022d38)",
+          border: "1px solid var(--nx-border)",
+          boxShadow: "0 2px 8px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.05)",
+        }}
+      >
+        {/* Zoom indicator (non-interactive, darker) */}
+        <div
+          className="px-3 py-1.5 text-[10px] font-mono"
+          style={{ color: "var(--nx-text-faint)" }}
+        >
           {Math.round(zoom * 100)}%
         </div>
+
+        {/* Divider */}
+        <div className="w-px h-4" style={{ background: "var(--nx-border)" }} />
 
         {/* Fit to view button */}
         <button
           onClick={fitToView}
-          className="rounded-lg px-2 py-1.5 transition-colors"
-          style={{ background: "linear-gradient(180deg, #05404f, #022d38)", border: "1px solid var(--nx-border)", color: "var(--nx-text-muted)", boxShadow: "0 2px 8px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.05)" }}
+          className="px-2 py-1.5 transition-colors hover:bg-white/5"
+          style={{ color: "var(--nx-text-muted)" }}
           title="Fit to View (F)"
         >
           <Maximize2 className="w-3.5 h-3.5" />
         </button>
 
+        {/* Divider */}
+        <div className="w-px h-4" style={{ background: "var(--nx-border)" }} />
+
         {/* Shortcuts help toggle */}
         <button
           onClick={() => setShowShortcuts((s) => !s)}
-          className="rounded-lg px-2 py-1.5 transition-colors"
-          style={{ background: "linear-gradient(180deg, #05404f, #022d38)", border: "1px solid var(--nx-border)", color: "var(--nx-text-muted)", boxShadow: "0 2px 8px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.05)" }}
+          className="px-2 py-1.5 transition-colors hover:bg-white/5"
+          style={{ color: "var(--nx-text-muted)" }}
           title="Keyboard Shortcuts (?)"
         >
           <Keyboard className="w-3.5 h-3.5" />
