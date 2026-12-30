@@ -1,61 +1,57 @@
-import { projectId, publicAnonKey } from "/utils/supabase/info";
+/**
+ * Nexus PC — API Layer (Offline / Local Mode)
+ *
+ * All data operations run locally in the browser.
+ * No Supabase dependency — seed data is statically bundled,
+ * calculations run client-side, builds persist in localStorage.
+ */
+import {
+  calculateBuildLocal,
+  saveBuildLocal,
+  loadBuildLocal,
+  listBuildsLocal,
+  deleteBuildLocal,
+} from "./localEngine";
 
-const API = `https://${projectId}.supabase.co/functions/v1/make-server-6a3a96ed`;
-const headers = {
-  Authorization: `Bearer ${publicAnonKey}`,
-  "Content-Type": "application/json",
-};
+// ── Seed / Fetch — no-ops in local mode (data loaded via RootLayout) ──
 
 export async function seedDatabase() {
-  const res = await fetch(`${API}/seed`, { method: "POST", headers });
-  return res.json();
+  return { status: "ok", message: "Local mode — no seed needed" };
 }
 
 export async function fetchAllData() {
-  const res = await fetch(`${API}/data`, { method: "GET", headers });
-  return res.json();
+  // Not used in local mode — RootLayout imports directly
+  return { status: "ok", data: null };
 }
 
-export async function fetchComponents(category?: string) {
-  const url = category ? `${API}/components?category=${category}` : `${API}/components`;
-  const res = await fetch(url, { method: "GET", headers });
-  return res.json();
+export async function fetchComponents(_category?: string) {
+  return { status: "ok", data: [] };
 }
 
-export async function fetchComponentById(id: string) {
-  const res = await fetch(`${API}/components/${id}`, { method: "GET", headers });
-  return res.json();
+export async function fetchComponentById(_id: string) {
+  return { status: "ok", data: null };
 }
 
-export async function fetchRules(source?: string, target?: string) {
-  const params = new URLSearchParams();
-  if (source) params.set("source", source);
-  if (target) params.set("target", target);
-  const url = `${API}/rules${params.toString() ? "?" + params.toString() : ""}`;
-  const res = await fetch(url, { method: "GET", headers });
-  return res.json();
+export async function fetchRules(_source?: string, _target?: string) {
+  return { status: "ok", data: [] };
 }
 
 export async function fetchTemplates() {
-  const res = await fetch(`${API}/templates`, { method: "GET", headers });
-  return res.json();
+  return { status: "ok", data: [] };
 }
 
 export async function fetchNodeMap() {
-  const res = await fetch(`${API}/node-map`, { method: "GET", headers });
-  return res.json();
+  return { status: "ok", data: {} };
 }
+
+// ── Calculate — runs entirely in the browser ──
 
 export async function calculateBuild(componentIds: string[]) {
-  const res = await fetch(`${API}/calculate`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ component_ids: componentIds }),
-  });
-  return res.json();
+  const result = calculateBuildLocal(componentIds);
+  return { status: "ok" as const, data: result };
 }
 
-// ── Build persistence ──
+// ── Build persistence — localStorage ──
 
 export interface SaveBuildPayload {
   nodes: any[];
@@ -66,53 +62,35 @@ export interface SaveBuildPayload {
 }
 
 export async function saveBuild(payload: SaveBuildPayload) {
-  const res = await fetch(`${API}/builds`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(payload),
-  });
-  return res.json();
+  return saveBuildLocal(payload);
 }
 
 export async function loadBuild(id: string) {
-  const res = await fetch(`${API}/builds/${id}`, { method: "GET", headers });
-  return res.json();
+  return loadBuildLocal(id);
 }
 
 export async function listBuilds() {
-  const res = await fetch(`${API}/builds`, { method: "GET", headers });
-  return res.json();
+  return listBuildsLocal();
 }
 
 export async function deleteBuild(id: string) {
-  const res = await fetch(`${API}/builds/${id}`, { method: "DELETE", headers });
-  return res.json();
+  return deleteBuildLocal(id);
 }
 
-// ── Product Images (Supabase Storage) ──
+// ── Product Images — disabled in local mode ──
+// Falls back to Unsplash category images via PCNode.tsx categoryFallbacks
 
 export async function getAllProductImages(): Promise<Record<string, string>> {
-  const res = await fetch(`${API}/product-images`, { method: "GET", headers });
-  const json = await res.json();
-  return json.status === "ok" ? json.data : {};
+  return {};
 }
 
 export async function getRawProductFiles(): Promise<string[]> {
-  const res = await fetch(`${API}/product-images-raw`, { method: "GET", headers });
-  const json = await res.json();
-  return json.status === "ok" ? json.files : [];
+  return [];
 }
 
-export async function renameProductFile(oldName: string, newName: string) {
-  const res = await fetch(`${API}/product-images-rename`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ oldName, newName }),
-  });
-  return res.json();
+export async function renameProductFile(_oldName: string, _newName: string) {
+  return { status: "ok", message: "Local mode — rename not available" };
 }
-
-// ── Image Catalog & Metadata ──
 
 export interface ImageCatalogItem {
   filename: string;
@@ -121,36 +99,23 @@ export interface ImageCatalogItem {
 }
 
 export async function getImageCatalog(): Promise<ImageCatalogItem[]> {
-  const res = await fetch(`${API}/product-image-catalog`, { method: "GET", headers });
-  const json = await res.json();
-  return json.status === "ok" ? json.data : [];
+  return [];
 }
 
 export async function saveImageMeta(
-  filename: string,
-  brand: string,
-  type: string,
-  category: string
+  _filename: string,
+  _brand: string,
+  _type: string,
+  _category: string,
 ) {
-  const res = await fetch(`${API}/product-image-meta`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ filename, brand, type, category }),
-  });
-  return res.json();
+  return { status: "ok", message: "Local mode — meta not available" };
 }
 
 export async function applyImageClassification(
-  filename: string,
-  brand: string,
-  type: string,
-  category: string
+  _filename: string,
+  _brand: string,
+  _type: string,
+  _category: string,
 ) {
-  const res = await fetch(`${API}/product-image-apply`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ filename, brand, type, category }),
-  });
-  return res.json();
+  return { status: "ok", message: "Local mode — classification not available" };
 }
-
