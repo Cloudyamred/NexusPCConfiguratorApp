@@ -172,6 +172,9 @@ export function SandboxPage() {
   // Group metadata: name + category per group (keyed by anchor node ID)
   const [groupMeta, setGroupMeta] = useState<Record<string, { name: string; category: string }>>({});
 
+  // Track which group header name is being edited (anchor id or null)
+  const [editingGroupName, setEditingGroupName] = useState<string | null>(null);
+
   // Spring physics: track which nodes are currently being dragged (disables spring on those nodes)
   const [draggingNodeIds, setDraggingNodeIds] = useState<Set<string>>(new Set());
 
@@ -244,13 +247,18 @@ export function SandboxPage() {
   }, []);
 
   // ── Auto-pan when dragging near screen edges ──
+  // Runs continuously via rAF. When a drag is active and cursor sits within
+  // EDGE_ZONE of any viewport edge, it pans the canvas AND repositions the
+  // dragged node/group so both move together — no extra mouse-move needed.
   useEffect(() => {
-    const EDGE_ZONE = 80; // px from screen edge to trigger auto-pan
-    const PAN_SPEED = 12; // px per frame at the very edge
+    const EDGE_ZONE = 80;
+    const PAN_SPEED = 12;
 
     function autoPanTick() {
-      const isDragging = draggingNodeRef.current || draggingGroupRef.current;
-      if (!isDragging) {
+      const isDraggingNode = draggingNodeRef.current;
+      const isDraggingGroup = draggingGroupRef.current;
+
+      if (!isDraggingNode && !isDraggingGroup) {
         autoPanRafRef.current = requestAnimationFrame(autoPanTick);
         return;
       }
@@ -264,21 +272,45 @@ export function SandboxPage() {
 
       if (mx < EDGE_ZONE) dx = PAN_SPEED * ((EDGE_ZONE - mx) / EDGE_ZONE);
       else if (mx > w - EDGE_ZONE) dx = -PAN_SPEED * ((mx - (w - EDGE_ZONE)) / EDGE_ZONE);
-
       if (my < EDGE_ZONE) dy = PAN_SPEED * ((EDGE_ZONE - my) / EDGE_ZONE);
       else if (my > h - EDGE_ZONE) dy = -PAN_SPEED * ((my - (h - EDGE_ZONE)) / EDGE_ZONE);
 
       if (dx !== 0 || dy !== 0) {
-        // Adjust pan offset
+        // 1. Pan the viewport
         panOffsetRef.current = {
           x: panOffsetRef.current.x + dx,
           y: panOffsetRef.current.y + dy,
         };
         setPanOffset({ ...panOffsetRef.current });
 
-        // Also shift the drag start reference so the node stays under the cursor
+        // 2. Shift drag anchor so the delta formula stays correct
         dragStartRef.current.mx -= dx;
         dragStartRef.current.my -= dy;
+
+        // 3. Recompute node positions (same formula as handleCanvasMouseMove)
+        const currentZoom = zoomRef.current;
+        const moveDx = (mx - dragStartRef.current.mx) / currentZoom;
+        const moveDy = (my - dragStartRef.current.my) / currentZoom;
+
+        if (isDraggingGroup) {
+          const groupNodes = isDraggingGroup.nodes;
+          setNodes((prev) =>
+            prev.map((n) => {
+              const gn = groupNodes.find((g) => g.id === n.id);
+              if (gn) return { ...n, x: gn.startX + moveDx, y: gn.startY + moveDy };
+              return n;
+            })
+          );
+        } else if (isDraggingNode) {
+          const nodeId = isDraggingNode;
+          setNodes((prev) =>
+            prev.map((n) =>
+              n.id === nodeId
+                ? { ...n, x: dragStartRef.current.nx + moveDx, y: dragStartRef.current.ny + moveDy }
+                : n
+            )
+          );
+        }
       }
 
       autoPanRafRef.current = requestAnimationFrame(autoPanTick);
@@ -1211,29 +1243,45 @@ export function SandboxPage() {
             {/* Drag grip */}
             <GripHorizontal className="w-4 h-4 shrink-0" style={{ color: accentColor }} />
 
-            {/* Editable name */}
-            <input
-              className="bg-transparent border-none outline-none text-[11px] font-semibold min-w-[60px] flex-1 truncate"
-              style={{ color: accentColor }}
-              value={meta.name}
-              onClick={(e) => e.stopPropagation()}
-              onMouseDown={(e) => e.stopPropagation()}
-              onChange={(e) => {
-                const val = e.target.value;
-                setGroupMeta((prev) => ({
-                  ...prev,
-                  [anchor]: { ...meta, name: val },
-                }));
-              }}
-              placeholder="Build name..."
-            />
+            {/* Build name — double-click to edit, otherwise acts as drag surface */}
+            {editingGroupName === anchor ? (
+              <input
+                autoFocus
+                className="bg-gray-900/50 border border-gray-600 rounded px-1.5 outline-none text-sm font-bold min-w-[60px] flex-1 truncate text-white"
+                value={meta.name}
+                onClick={(e) => e.stopPropagation()}
+                onMouseDown={(e) => e.stopPropagation()}
+                onChange={(e) => {
+                  const words = e.target.value.split(/\s+/);
+                  if (words.length > 10) return; // max 10 words
+                  setGroupMeta((prev) => ({
+                    ...prev,
+                    [anchor]: { ...meta, name: e.target.value },
+                  }));
+                }}
+                onBlur={() => setEditingGroupName(null)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") setEditingGroupName(null);
+                  e.stopPropagation();
+                }}
+                placeholder="Build name..."
+              />
+            ) : (
+              <span
+                className="text-sm font-bold flex-1 truncate cursor-grab"
+                style={{ color: "#fff" }}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  setEditingGroupName(anchor);
+                }}
+              >
+                {meta.name || "Untitled Build"}
+              </span>
+            )}
 
-            {/* Category separator */}
-            <span className="text-[9px]" style={{ color: borderColor.replace("0.2", "0.4") }}>|</span>
-
-            {/* Category dropdown */}
+            {/* Category badge */}
             <select
-              className="bg-transparent text-[9px] border-none outline-none cursor-pointer appearance-none pr-3"
+              className="bg-gray-900/30 text-[10px] border border-gray-600/40 rounded px-1 py-0.5 outline-none cursor-pointer"
               style={{ color: accentColor, opacity: meta.category ? 1 : 0.5 }}
               value={meta.category}
               onClick={(e) => e.stopPropagation()}
