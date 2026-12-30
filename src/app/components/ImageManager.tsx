@@ -1,3 +1,11 @@
+import { useState, useEffect, useRef, useCallback } from "react";
+import { motion, AnimatePresence } from "motion/react";
+import { createPortal } from "react-dom";
+import {
+  X, Upload, Trash2, ImageIcon, CheckCircle, AlertCircle, Loader2,
+  Cpu, Server, Monitor, Layers, HardDrive, Zap, Box, Fan,
+  Keyboard, Mouse, Palette, Wifi,
+} from "lucide-react";
 import {
   uploadProductImage,
   getAllProductImages,
