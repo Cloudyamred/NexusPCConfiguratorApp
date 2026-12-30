@@ -345,6 +345,8 @@ interface PCNodeProps {
   portStates: Record<string, string>;
   connectedSpecs?: ConnectedSpecs;
   isDragging?: boolean;
+  /** Port ID to show magnetic snap glow on (when edge is being dragged nearby) */
+  snapGlowPortId?: string;
   /** Tutorial halo type: 'card' = glow the whole node card, 'ports' = glow specific port handles */
   tutorialHalo?: "card" | "ports";
   /** When tutorialHalo === 'ports', which port IDs should glow */
@@ -366,6 +368,7 @@ export const PCNode = memo(function PCNode({
   portStates,
   connectedSpecs,
   isDragging,
+  snapGlowPortId,
   tutorialHalo,
   tutorialHaloPortIds,
 }: PCNodeProps) {
@@ -711,6 +714,7 @@ export const PCNode = memo(function PCNode({
           : port.label;
         const isPortHaloed = tutorialHalo === "ports" && tutorialHaloPortIds?.includes(port.id);
         const isConnected = state === "green";
+        const isSnapGlow = snapGlowPortId === port.id;
 
         return (
           <div
@@ -722,13 +726,14 @@ export const PCNode = memo(function PCNode({
             {...(i === 0 ? { "data-tutorial": "node-port" } : {})}
           >
             <div
-              className={`w-3 h-3 rounded-full cursor-crosshair border-2 transition-all group-hover/port:scale-125${isPortHaloed ? " nexus-halo-port" : ""}`}
+              className={`w-3 h-3 rounded-full cursor-crosshair border-2 transition-all group-hover/port:scale-125${isPortHaloed ? " nexus-halo-port" : ""}${isSnapGlow ? " nexus-snap-glow" : ""}`}
               style={{
-                borderColor: isPortHaloed ? undefined : color,
-                background: isPortHaloed ? "#022d38" : (state === "green" ? color : "#022d38"),
+                borderColor: isPortHaloed ? undefined : (isSnapGlow ? "#22c55e" : color),
+                background: isPortHaloed ? "#022d38" : (isSnapGlow ? "#22c55e" : (state === "green" ? color : "#022d38")),
                 borderStyle: !isPortHaloed && (state === "red-dash" || state === "blue-dash") ? "dashed" : "solid",
-                boxShadow: isPortHaloed ? undefined : (state === "red-pulse" ? `0 0 8px ${color}88` : state === "green" ? `0 0 6px ${color}88` : `0 0 5px ${color}66`),
-                animation: isPortHaloed ? undefined : (state === "red-pulse" ? "portPulse 1.5s ease-in-out infinite" : "none"),
+                boxShadow: isPortHaloed ? undefined : (isSnapGlow ? "0 0 12px #22c55eaa, 0 0 24px #22c55e55" : (state === "red-pulse" ? `0 0 8px ${color}88` : state === "green" ? `0 0 6px ${color}88` : `0 0 5px ${color}66`)),
+                animation: isPortHaloed ? undefined : (isSnapGlow ? "snapPulse 0.8s ease-in-out infinite" : (state === "red-pulse" ? "portPulse 1.5s ease-in-out infinite" : "none")),
+                transform: isSnapGlow ? "scale(1.6)" : undefined,
               }}
             />
             <span
@@ -777,6 +782,7 @@ export const PCNode = memo(function PCNode({
         const state = portStates[port.id];
         const isPortHaloed = tutorialHalo === "ports" && tutorialHaloPortIds?.includes(port.id);
         const isConnected = state === "green";
+        const isSnapGlow = snapGlowPortId === port.id;
 
         return (
           <div
@@ -787,13 +793,14 @@ export const PCNode = memo(function PCNode({
             onMouseUp={(e) => { e.stopPropagation(); onPortMouseUp(id, port.id, "right"); }}
           >
             <div
-              className={`w-3 h-3 rounded-full cursor-crosshair border-2 transition-all group-hover/port:scale-125${isPortHaloed ? " nexus-halo-port" : ""}`}
+              className={`w-3 h-3 rounded-full cursor-crosshair border-2 transition-all group-hover/port:scale-125${isPortHaloed ? " nexus-halo-port" : ""}${isSnapGlow ? " nexus-snap-glow" : ""}`}
               style={{
-                borderColor: isPortHaloed ? undefined : color,
-                background: isPortHaloed ? "#022d38" : (state === "green" ? color : "#022d38"),
+                borderColor: isPortHaloed ? undefined : (isSnapGlow ? "#22c55e" : color),
+                background: isPortHaloed ? "#022d38" : (isSnapGlow ? "#22c55e" : (state === "green" ? color : "#022d38")),
                 borderStyle: !isPortHaloed && (state === "red-dash" || state === "blue-dash") ? "dashed" : "solid",
-                boxShadow: isPortHaloed ? undefined : (state === "red-pulse" ? `0 0 8px ${color}88` : state === "green" ? `0 0 6px ${color}88` : `0 0 5px ${color}66`),
-                animation: isPortHaloed ? undefined : (state === "red-pulse" ? "portPulse 1.5s ease-in-out infinite" : "none"),
+                boxShadow: isPortHaloed ? undefined : (isSnapGlow ? "0 0 12px #22c55eaa, 0 0 24px #22c55e55" : (state === "red-pulse" ? `0 0 8px ${color}88` : state === "green" ? `0 0 6px ${color}88` : `0 0 5px ${color}66`)),
+                animation: isPortHaloed ? undefined : (isSnapGlow ? "snapPulse 0.8s ease-in-out infinite" : (state === "red-pulse" ? "portPulse 1.5s ease-in-out infinite" : "none")),
+                transform: isSnapGlow ? "scale(1.6)" : undefined,
               }}
             />
             <span
@@ -838,6 +845,10 @@ export const PCNode = memo(function PCNode({
         @keyframes portPulse {
           0%, 100% { box-shadow: 0 0 4px #ef444444; }
           50% { box-shadow: 0 0 14px #ef4444bb; }
+        }
+        @keyframes snapPulse {
+          0%, 100% { box-shadow: 0 0 4px #22c55e44; }
+          50% { box-shadow: 0 0 14px #22c55ebb; }
         }
       `}</style>
     </motion.div>

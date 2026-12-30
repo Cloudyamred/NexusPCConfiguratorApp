@@ -248,6 +248,16 @@ export function SandboxPage() {
     mouseY: number;
   } | null>(null);
 
+  // ── Magnetic snap target ──
+  const SNAP_RADIUS = 45; // canvas px
+  const [snapTarget, setSnapTarget] = useState<{
+    nodeId: string;
+    portId: string;
+    x: number;
+    y: number;
+    side: "left" | "right";
+  } | null>(null);
+
   // Component map
   const nodeComponentMapRef = useRef<Record<string, string>>({});
   const calcTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1165,13 +1175,47 @@ export function SandboxPage() {
         return;
       }
 
-      // Edge drawing
+      // Edge drawing + magnetic snap
       if (drawingEdge) {
         const currentZoom = zoomRef.current;
         const currentPan = panOffsetRef.current;
         const canvasX = (e.clientX - currentPan.x) / currentZoom;
         const canvasY = (e.clientY - currentPan.y) / currentZoom;
         setDrawingEdge((prev) => prev ? { ...prev, mouseX: canvasX, mouseY: canvasY } : null);
+
+        // Find closest compatible, unoccupied port within SNAP_RADIUS
+        const currentNodes = nodesRef.current;
+        const currentEdges = edgesRef.current;
+        const srcPortId = drawingEdge.sourcePortId;
+        const srcNodeId = drawingEdge.sourceNodeId;
+        let best: typeof snapTarget = null;
+        let bestDist = SNAP_RADIUS;
+
+        for (const node of currentNodes) {
+          if (node.id === srcNodeId) continue;
+          // Skip if there's already an edge between these two nodes
+          const alreadyConnected = currentEdges.some(
+            (ed) =>
+              (ed.sourceNodeId === srcNodeId && ed.targetNodeId === node.id) ||
+              (ed.sourceNodeId === node.id && ed.targetNodeId === srcNodeId)
+          );
+          if (alreadyConnected) continue;
+
+          const ports = getNodePorts(node.category, node.subType);
+          for (const port of ports) {
+            if (!arePortsCompatible(srcPortId, port.id)) continue;
+            if (isPortOccupied(node.id, port.id, currentEdges)) continue;
+            const pos = getPortPosition(node, port.id, ports, !!node.selectedComponentId);
+            const dx = canvasX - pos.x;
+            const dy = canvasY - pos.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist < bestDist) {
+              bestDist = dist;
+              best = { nodeId: node.id, portId: port.id, x: pos.x, y: pos.y, side: pos.side };
+            }
+          }
+        }
+        setSnapTarget(best);
         return;
       }
 
@@ -1191,9 +1235,18 @@ export function SandboxPage() {
     draggingNodeRef.current = null;
     draggingGroupRef.current = null;
     panningRef.current = false;
+
+    // If drawing an edge and snapped to a port → auto-connect
+    if (drawingEdge && snapTarget) {
+      handlePortMouseUp(snapTarget.nodeId, snapTarget.portId, snapTarget.side);
+      setSnapTarget(null);
+      return;
+    }
+
     if (drawingEdge) setDrawingEdge(null);
+    setSnapTarget(null);
     setDraggingNodeIds(new Set());
-  }, [drawingEdge, sfxDrop]);
+  }, [drawingEdge, sfxDrop, snapTarget, handlePortMouseUp]);
 
   // ── Context menu ──
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
@@ -1768,7 +1821,12 @@ export function SandboxPage() {
     const srcPorts = getNodePorts(srcNode.category, srcNode.subType);
     const hasSrcComp = !!srcNode.selectedComponentId;
     const src = getPortPosition(srcNode, drawingEdge.sourcePortId, srcPorts, hasSrcComp);
-    const tgt = { x: drawingEdge.mouseX, y: drawingEdge.mouseY };
+
+    // If snapped, use the snap target position; otherwise use mouse
+    const isSnapped = !!snapTarget;
+    const tgt = isSnapped
+      ? { x: snapTarget!.x, y: snapTarget!.y }
+      : { x: drawingEdge.mouseX, y: drawingEdge.mouseY };
 
     const dx = tgt.x - src.x;
     const dist = Math.max(40, Math.abs(dx) * 0.5);
@@ -1778,7 +1836,30 @@ export function SandboxPage() {
     const path = `M ${src.x} ${src.y} C ${src.x + srcDx} ${src.y}, ${tgt.x + tgtDx} ${tgt.y}, ${tgt.x} ${tgt.y}`;
 
     return (
-      <path d={path} fill="none" stroke="#008080" strokeWidth={2} strokeDasharray="4 4" opacity={0.8} />
+      <>
+        <path
+          d={path}
+          fill="none"
+          stroke={isSnapped ? "#22c55e" : "#008080"}
+          strokeWidth={isSnapped ? 2.5 : 2}
+          strokeDasharray={isSnapped ? "" : "4 4"}
+          opacity={isSnapped ? 0.95 : 0.8}
+        />
+        {/* Snap ring at target */}
+        {isSnapped && (
+          <>
+            <circle
+              cx={tgt.x} cy={tgt.y} r={10}
+              fill="none" stroke="#22c55e" strokeWidth={2}
+              opacity={0.6}
+            >
+              <animate attributeName="r" values="8;14;8" dur="1.2s" repeatCount="indefinite" />
+              <animate attributeName="opacity" values="0.7;0.2;0.7" dur="1.2s" repeatCount="indefinite" />
+            </circle>
+            <circle cx={tgt.x} cy={tgt.y} r={5} fill="#22c55e" opacity={0.5} />
+          </>
+        )}
+      </>
     );
   }
 
@@ -1845,6 +1926,7 @@ export function SandboxPage() {
                 onDisconnectPort={handleDisconnectPort}
                 portStates={portStates[node.id] || {}}
                 connectedSpecs={nodeConnectedSpecs[node.id]}
+                snapGlowPortId={snapTarget?.nodeId === node.id ? snapTarget.portId : undefined}
                 tutorialHalo={haloInfo?.type}
                 tutorialHaloPortIds={haloInfo?.portIds}
               />
