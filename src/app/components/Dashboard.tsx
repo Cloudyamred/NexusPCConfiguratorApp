@@ -1,3 +1,9 @@
+import { memo, useState, useMemo, useRef, useEffect } from "react";
+import {
+  Info, Zap, DollarSign, Download, BarChart3,
+  ChevronRight, ChevronLeft, Gauge, Wifi, ChevronDown, ChevronUp,
+  Layers, RotateCcw,
+} from "lucide-react";
 import type { CalculationResult } from "./store";
 
 /* ── Custom scrollbar CSS for the dashboard ── */
