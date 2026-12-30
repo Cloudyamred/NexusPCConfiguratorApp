@@ -103,11 +103,13 @@ const PORT_COMPAT: Record<string, string[]> = {
   // Peripherals → Case accessory slots
   "kb-case":      ["case-acc1", "case-acc2", "case-acc3"],
   "mouse-case":   ["case-acc1", "case-acc2", "case-acc3"],
-  // Router → any case accessory slot (for networking)
-  "router-dev1":  ["case-acc1", "case-acc2", "case-acc3"],
-  "router-dev2":  ["case-acc1", "case-acc2", "case-acc3"],
-  "router-dev3":  ["case-acc1", "case-acc2", "case-acc3"],
-  "router-dev4":  ["case-acc1", "case-acc2", "case-acc3"],
+  // Router → any case accessory slot OR group network (for networking)
+  "router-dev1":  ["case-acc1", "case-acc2", "case-acc3", "group-network"],
+  "router-dev2":  ["case-acc1", "case-acc2", "case-acc3", "group-network"],
+  "router-dev3":  ["case-acc1", "case-acc2", "case-acc3", "group-network"],
+  "router-dev4":  ["case-acc1", "case-acc2", "case-acc3", "group-network"],
+  // Group network port → Router device slots (reverse wiring)
+  "group-network": ["router-dev1", "router-dev2", "router-dev3", "router-dev4"],
 };
 
 function arePortsCompatible(srcPortId: string, tgtPortId: string): boolean {
@@ -1245,6 +1247,31 @@ export function SandboxPage() {
   const handleGroupNetworkPortMouseUp = useCallback(
     (anchorNodeId: string) => {
       if (drawingEdge && !drawingEdge.sourcePortId.startsWith("group-")) {
+        // Validate source is a router device port
+        if (!arePortsCompatible(drawingEdge.sourcePortId, "group-network")) {
+          console.log(`Connection rejected: ${drawingEdge.sourcePortId} cannot connect to group-network`);
+          setDrawingEdge(null);
+          return;
+        }
+        // Validate source port not already connected
+        const currentEdges = edgesRef.current;
+        if (isPortOccupied(drawingEdge.sourceNodeId, drawingEdge.sourcePortId, currentEdges)) {
+          console.log(`Connection rejected: source port ${drawingEdge.sourcePortId} already connected`);
+          setDrawingEdge(null);
+          return;
+        }
+        // Check duplicate edge between same two nodes
+        const duplicate = currentEdges.some(
+          (e) =>
+            (e.sourceNodeId === drawingEdge.sourceNodeId && e.targetNodeId === anchorNodeId) ||
+            (e.sourceNodeId === anchorNodeId && e.targetNodeId === drawingEdge.sourceNodeId)
+        );
+        if (duplicate) {
+          console.log(`Connection rejected: edge already exists between router and this group`);
+          setDrawingEdge(null);
+          return;
+        }
+
         const newEdge: EdgeState = {
           id: `e-${drawingEdge.sourceNodeId}-${anchorNodeId}-net-${Date.now()}`,
           sourceNodeId: drawingEdge.sourceNodeId,
@@ -1442,13 +1469,27 @@ export function SandboxPage() {
         const gpx = gb.netPortX;
         const gpy = gb.netPortY;
 
-        const dist = Math.abs(other.x - gpx) * 0.5;
-        const gpDx = dist; // group port is always on right
-        const otherDx = other.side === "left" ? -dist : dist;
+        // Adaptive bezier: control points always extend TOWARD each other
+        // to prevent loops when the router is on the "wrong" side
+        const dx = other.x - gpx;
+        const baseDist = Math.max(60, Math.abs(dx) * 0.45);
 
+        let gpCtrlDx: number;
+        let otherCtrlDx: number;
+        if (dx >= 0) {
+          // Router is to the RIGHT of group — normal S-curve
+          gpCtrlDx = baseDist;      // group ctrl extends right
+          otherCtrlDx = -baseDist;  // router ctrl extends left (toward group)
+        } else {
+          // Router is to the LEFT — flip both ctrl directions
+          gpCtrlDx = -baseDist;     // group ctrl extends left (toward router)
+          otherCtrlDx = baseDist;   // router ctrl extends right (toward group)
+        }
+
+        // Both directions use the same control offsets — just swap start/end
         const path = isSource
-          ? `M ${gpx} ${gpy} C ${gpx + gpDx} ${gpy}, ${other.x + otherDx} ${other.y}, ${other.x} ${other.y}`
-          : `M ${other.x} ${other.y} C ${other.x + (other.side === "right" ? dist : -dist)} ${other.y}, ${gpx + gpDx} ${gpy}, ${gpx} ${gpy}`;
+          ? `M ${gpx} ${gpy} C ${gpx + gpCtrlDx} ${gpy}, ${other.x + otherCtrlDx} ${other.y}, ${other.x} ${other.y}`
+          : `M ${other.x} ${other.y} C ${other.x + otherCtrlDx} ${other.y}, ${gpx + gpCtrlDx} ${gpy}, ${gpx} ${gpy}`;
 
         return (
           <path
@@ -1514,8 +1555,11 @@ export function SandboxPage() {
       const gb = groupBounds[gIdx];
       const src = { x: gb.netPortX, y: gb.netPortY };
       const tgt = { x: drawingEdge.mouseX, y: drawingEdge.mouseY };
-      const dist = Math.abs(tgt.x - src.x) * 0.5;
-      const path = `M ${src.x} ${src.y} C ${src.x + dist} ${src.y}, ${tgt.x - dist} ${tgt.y}, ${tgt.x} ${tgt.y}`;
+      const dx = tgt.x - src.x;
+      const dist = Math.max(60, Math.abs(dx) * 0.45);
+      const srcDx = dx >= 0 ? dist : -dist;
+      const tgtDx = dx >= 0 ? -dist : dist;
+      const path = `M ${src.x} ${src.y} C ${src.x + srcDx} ${src.y}, ${tgt.x + tgtDx} ${tgt.y}, ${tgt.x} ${tgt.y}`;
       return <path d={path} fill="none" stroke="#3b82f6" strokeWidth={2} strokeDasharray="4 4" opacity={0.8} />;
     }
 
@@ -1527,9 +1571,12 @@ export function SandboxPage() {
     const src = getPortPosition(srcNode, drawingEdge.sourcePortId, srcPorts, hasSrcComp);
     const tgt = { x: drawingEdge.mouseX, y: drawingEdge.mouseY };
 
-    const dist = Math.abs(tgt.x - src.x) * 0.5;
+    const dx = tgt.x - src.x;
+    const dist = Math.max(40, Math.abs(dx) * 0.5);
     const srcDx = src.side === "right" ? dist : -dist;
-    const path = `M ${src.x} ${src.y} C ${src.x + srcDx} ${src.y}, ${tgt.x - srcDx} ${tgt.y}, ${tgt.x} ${tgt.y}`;
+    // Target ctrl extends opposite to source direction for a clean curve
+    const tgtDx = -srcDx;
+    const path = `M ${src.x} ${src.y} C ${src.x + srcDx} ${src.y}, ${tgt.x + tgtDx} ${tgt.y}, ${tgt.x} ${tgt.y}`;
 
     return (
       <path d={path} fill="none" stroke="#008080" strokeWidth={2} strokeDasharray="4 4" opacity={0.8} />
