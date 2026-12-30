@@ -6,6 +6,7 @@ import { CanvasContextMenu } from "./CanvasContextMenu";
 import { useStore, getComponentById } from "./store";
 import { calculateBuild } from "./api";
 import { Maximize2, Keyboard, GripHorizontal, Wifi, ChevronDown } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 
 // ── Edge type ──
 interface EdgeState {
@@ -112,6 +113,9 @@ export function SandboxPage() {
 
   // Group metadata: name + category per group (keyed by anchor node ID)
   const [groupMeta, setGroupMeta] = useState<Record<string, { name: string; category: string }>>({});
+
+  // Spring physics: track which nodes are currently being dragged (disables spring on those nodes)
+  const [draggingNodeIds, setDraggingNodeIds] = useState<Set<string>>(new Set());
 
   // Drag state
   const draggingNodeRef = useRef<string | null>(null);
@@ -762,6 +766,7 @@ export function SandboxPage() {
     if (node) {
       dragStartRef.current = { mx: e.clientX, my: e.clientY, nx: node.x, ny: node.y };
       draggingGroupRef.current = null;
+      setDraggingNodeIds((prev) => new Set([...prev, nodeId]));
     }
   }, []);
 
@@ -878,6 +883,7 @@ export function SandboxPage() {
     draggingGroupRef.current = null;
     panningRef.current = false;
     if (drawingEdge) setDrawingEdge(null);
+    setDraggingNodeIds(new Set());
   }, [drawingEdge]);
 
   // ── Context menu ──
@@ -996,6 +1002,7 @@ export function SandboxPage() {
     draggingGroupRef.current = { nodes: groupNodes };
     draggingNodeRef.current = null;
     dragStartRef.current = { mx: e.clientX, my: e.clientY, nx: 0, ny: 0 };
+    setDraggingNodeIds(new Set(groupNodeIds));
   }, []);
 
   // ── Group network port mouseUp (for edge creation from router → group) ──
@@ -1318,20 +1325,23 @@ export function SandboxPage() {
         </svg>
 
         {/* Nodes */}
-        {nodes.map((node) => (
-          <PCNode
-            key={node.id}
-            node={node}
-            zoom={zoom}
-            onComponentSelect={handleComponentSelect}
-            onDelete={handleDeleteNode}
-            onDragStart={handleNodeDragStart}
-            onPortMouseDown={handlePortMouseDown}
-            onPortMouseUp={handlePortMouseUp}
-            portStates={portStates[node.id] || {}}
-            connectedSpecs={nodeConnectedSpecs[node.id]}
-          />
-        ))}
+        <AnimatePresence>
+          {nodes.map((node) => (
+            <PCNode
+              key={node.id}
+              node={node}
+              zoom={zoom}
+              isDragging={draggingNodeIds.has(node.id)}
+              onComponentSelect={handleComponentSelect}
+              onDelete={handleDeleteNode}
+              onDragStart={handleNodeDragStart}
+              onPortMouseDown={handlePortMouseDown}
+              onPortMouseUp={handlePortMouseUp}
+              portStates={portStates[node.id] || {}}
+              connectedSpecs={nodeConnectedSpecs[node.id]}
+            />
+          ))}
+        </AnimatePresence>
       </div>
 
       {/* Top-left controls */}

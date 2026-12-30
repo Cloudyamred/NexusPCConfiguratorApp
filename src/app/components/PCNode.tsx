@@ -1,4 +1,5 @@
-import { memo, useState, useCallback, useEffect, useMemo } from "react";
+import { memo, useState, useCallback, useEffect, useMemo, useRef } from "react";
+import { motion, animate } from "motion/react";
 import {
   Cpu, Server, Monitor, Layers, HardDrive, Zap, Box, Fan,
   Keyboard, Mouse, Palette, ChevronDown, X, Wifi,
@@ -282,6 +283,7 @@ interface PCNodeProps {
   onPortMouseUp: (nodeId: string, portId: string, side: "left" | "right") => void;
   portStates: Record<string, string>;
   connectedSpecs?: ConnectedSpecs;
+  isDragging?: boolean;
 }
 
 export const NODE_WIDTH = 240;
@@ -297,10 +299,21 @@ export const PCNode = memo(function PCNode({
   onPortMouseUp,
   portStates,
   connectedSpecs,
+  isDragging,
 }: PCNodeProps) {
   const { id, category, subType, selectedComponentId } = node;
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [selectedComp, setSelectedComp] = useState<ComponentData | null>(null);
+  const nodeRef = useRef<HTMLDivElement>(null);
+  const wasDraggingRef = useRef(false);
+
+  // Spring drop-bounce effect when drag ends
+  useEffect(() => {
+    if (wasDraggingRef.current && !isDragging && nodeRef.current) {
+      animate(nodeRef.current, { scale: [1.04, 1] }, { type: "spring", stiffness: 600, damping: 15 });
+    }
+    wasDraggingRef.current = !!isDragging;
+  }, [isDragging]);
 
   // Get all components for this category + subType filter
   const baseComponents = useMemo(() => {
@@ -384,14 +397,28 @@ export const PCNode = memo(function PCNode({
   }, [connectedSpecs, category]);
 
   return (
-    <div
+    <motion.div
+      ref={nodeRef}
       className="absolute select-none"
       style={{
-        left: node.x,
-        top: node.y,
+        left: 0,
+        top: 0,
         width: NODE_WIDTH,
-        zIndex: 10,
+        zIndex: isDragging ? 20 : 10,
       }}
+      initial={{ scale: 0.8, opacity: 0, x: node.x, y: node.y }}
+      animate={{
+        x: node.x,
+        y: node.y,
+        scale: 1,
+        opacity: 1,
+      }}
+      exit={{ scale: 0.8, opacity: 0, transition: { duration: 0.15 } }}
+      transition={
+        isDragging
+          ? { duration: 0 }
+          : { type: "spring", stiffness: 500, damping: 30, mass: 0.8 }
+      }
     >
       <div className="rounded-lg border border-gray-700 bg-[#1a1a2e] shadow-xl overflow-visible">
         {/* Header - draggable */}
@@ -563,6 +590,6 @@ export const PCNode = memo(function PCNode({
           50% { box-shadow: 0 0 14px #ef4444bb; }
         }
       `}</style>
-    </div>
+    </motion.div>
   );
 });

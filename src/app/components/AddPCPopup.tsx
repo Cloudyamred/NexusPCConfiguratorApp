@@ -77,29 +77,30 @@ export function AddPCPopup({ onAddFormFactor, onLoadTemplate }: AddPCPopupProps)
         )}
       </AnimatePresence>
 
-      {/* Bottom buttons */}
-      <div className="flex gap-2">
+      {/* Bottom segmented control */}
+      <div className="flex rounded-lg border border-gray-700 bg-[#1a1a2e]/90 overflow-hidden backdrop-blur-sm">
         <button
           onClick={() => togglePopup("addpc")}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-semibold transition-all border-2 ${
+          className={`flex items-center gap-2 px-5 py-2.5 text-xs font-semibold transition-all ${
             activePopup === "addpc"
-              ? "border-teal-500 bg-teal-900/40 text-teal-300"
-              : "border-gray-700 bg-[#1a1a2e]/90 text-gray-300 hover:border-gray-600"
+              ? "bg-teal-900/50 text-teal-300 shadow-[inset_0_1px_0_rgba(0,128,128,0.3)]"
+              : "text-gray-400 hover:text-gray-200 hover:bg-gray-800/50"
           }`}
         >
           <Plus className="w-4 h-4" />
-          add pc
+          Add PC
         </button>
+        <div className="w-px bg-gray-700/60" />
         <button
           onClick={() => togglePopup("template")}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-semibold transition-all border-2 ${
+          className={`flex items-center gap-2 px-5 py-2.5 text-xs font-semibold transition-all ${
             activePopup === "template"
-              ? "border-teal-500 bg-teal-900/40 text-teal-300"
-              : "border-gray-700 bg-[#1a1a2e]/90 text-gray-300 hover:border-gray-600"
+              ? "bg-teal-900/50 text-teal-300 shadow-[inset_0_1px_0_rgba(0,128,128,0.3)]"
+              : "text-gray-400 hover:text-gray-200 hover:bg-gray-800/50"
           }`}
         >
           <LayoutTemplate className="w-4 h-4" />
-          template
+          Templates
         </button>
       </div>
     </div>
