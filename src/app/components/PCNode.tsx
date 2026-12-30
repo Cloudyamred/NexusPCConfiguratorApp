@@ -408,6 +408,28 @@ interface PCNodeProps {
 
 export const NODE_WIDTH = 240;
 export const NODE_HEADER_HEIGHT = 44;
+/** Extra px added to port zone height when the category product image is visible */
+export const IMAGE_OFFSET = 222;
+
+/** Whether a category has a product image available (fallback or custom) */
+export function categoryHasImage(category: string): boolean {
+  return !!categoryImages[category];
+}
+
+/** Compute the port-zone height (used for port spacing inside the node) */
+export function getPortZoneHeight(hasComp: boolean, hasImage: boolean): number {
+  const base = hasComp ? 180 : 80;
+  return base + (hasImage ? IMAGE_OFFSET : 0);
+}
+
+/** Estimated total node height (for bounding-box calculations) */
+export function getNodeHeight(category: string, hasComp: boolean): number {
+  const hasImg = hasComp && categoryHasImage(category);
+  // header + body content (dropdown ~32, specs ~160, padding ~16, filter ~20)
+  const bodyContent = hasComp ? 228 : 60;
+  const imgH = hasImg ? IMAGE_OFFSET + 10 : 0; // image container + margin
+  return NODE_HEADER_HEIGHT + imgH + bodyContent;
+}
 
 export const PCNode = memo(function PCNode({
   node,

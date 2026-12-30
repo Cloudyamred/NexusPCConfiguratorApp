@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { getNodePorts, NODE_WIDTH, NODE_HEADER_HEIGHT, type PCNodeState } from "./PCNode";
+import { getNodePorts, NODE_WIDTH, NODE_HEADER_HEIGHT, getNodeHeight, type PCNodeState } from "./PCNode";
 import { findAllGroups, findConnectedGroup } from "./useCanvasGestures";
 import type { EdgeState } from "./canvasTypes";
 
@@ -12,9 +12,7 @@ const GROUP_GAP = 300; // horizontal gap between separate build groups
  * Estimate height of a node card (mirrors what canvas rendering uses).
  */
 function nodeHeight(node: PCNodeState): number {
-  return node.selectedComponentId
-    ? NODE_HEADER_HEIGHT + 200
-    : NODE_HEADER_HEIGHT + 100;
+  return getNodeHeight(node.category, !!node.selectedComponentId);
 }
 
 /**

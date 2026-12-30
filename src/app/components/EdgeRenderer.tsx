@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { getNodePorts, NODE_HEADER_HEIGHT, NODE_WIDTH, type PCNodeState, type PortDef } from "./PCNode";
+import { getNodePorts, NODE_HEADER_HEIGHT, NODE_WIDTH, getPortZoneHeight, categoryHasImage, type PCNodeState, type PortDef } from "./PCNode";
 import type { EdgeState, DrawingEdge, SnapTarget, GroupBounds } from "./canvasTypes";
 
 // ── Port position calculation (shared with SandboxPage) ──
@@ -13,7 +13,8 @@ export function getPortPosition(
   const side = port?.side ?? "right";
   const sidePorts = ports.filter((p) => p.side === side);
   const idx = sidePorts.findIndex((p) => p.id === portId);
-  const totalHeight = hasSelectedComponent ? 180 : 80;
+  const hasImg = hasSelectedComponent && categoryHasImage(node.category);
+  const totalHeight = getPortZoneHeight(hasSelectedComponent, hasImg);
   const spacing = totalHeight / (sidePorts.length + 1);
   const top = NODE_HEADER_HEIGHT + spacing * (idx + 1);
 

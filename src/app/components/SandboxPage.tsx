@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
-import { PCNode, getNodePorts, NODE_WIDTH, NODE_HEADER_HEIGHT, type PCNodeState, type ConnectedSpecs } from "./PCNode";
+import { PCNode, getNodePorts, NODE_WIDTH, NODE_HEADER_HEIGHT, getNodeHeight, type PCNodeState, type ConnectedSpecs } from "./PCNode";
 import { Dashboard, type NetworkInfo, type BuildResult } from "./Dashboard";
 import { AddPCPopup } from "./AddPCPopup";
 import { CanvasContextMenu } from "./CanvasContextMenu";
@@ -298,7 +298,7 @@ export function SandboxPage() {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     currentNodes.forEach((n) => {
       const hasComp = !!n.selectedComponentId;
-      const nodeHeight = hasComp ? NODE_HEADER_HEIGHT + 180 + 20 : NODE_HEADER_HEIGHT + 80 + 20;
+      const nodeHeight = getNodeHeight(n.category, hasComp);
       minX = Math.min(minX, n.x);
       minY = Math.min(minY, n.y);
       maxX = Math.max(maxX, n.x + NODE_WIDTH);
@@ -471,24 +471,24 @@ export function SandboxPage() {
 
       const positions: Record<string, { x: number; y: number }> = {
         motherboard: { x: cx, y: cy },
-        cpu: { x: cx - 340, y: cy - 140 },
-        ram: { x: cx - 340, y: cy + 10 },
-        gpu: { x: cx - 340, y: cy + 160 },
-        storage: { x: cx - 340, y: cy + 310 },
-        case: { x: cx + 340, y: cy - 70 },
-        psu: { x: cx + 340, y: cy + 130 },
-        cpu_cooler: { x: cx - 340, y: cy + 460 },
-        case_fan: { x: cx + 340, y: cy + 280 },
-        rgb: { x: cx + 340, y: cy + 430 },
-        monitor: { x: cx + 680, y: cy - 140 },
-        keyboard: { x: cx + 680, y: cy + 10 },
-        mouse: { x: cx + 680, y: cy + 160 },
+        cpu: { x: cx - 340, y: cy - 280 },
+        ram: { x: cx - 340, y: cy + 260 },
+        gpu: { x: cx - 340, y: cy + 800 },
+        storage: { x: cx - 340, y: cy + 1340 },
+        case: { x: cx + 340, y: cy - 140 },
+        psu: { x: cx + 340, y: cy + 400 },
+        cpu_cooler: { x: cx - 340, y: cy + 1880 },
+        case_fan: { x: cx + 340, y: cy + 940 },
+        rgb: { x: cx + 340, y: cy + 1480 },
+        monitor: { x: cx + 680, y: cy - 280 },
+        keyboard: { x: cx + 680, y: cy + 260 },
+        mouse: { x: cx + 680, y: cy + 800 },
       };
 
       if (isMicroPC) {
-        positions.cpu = { x: cx - 340, y: cy - 60 };
-        positions.ram = { x: cx - 340, y: cy + 60 };
-        positions.storage = { x: cx - 340, y: cy + 180 };
+        positions.cpu = { x: cx - 340, y: cy - 120 };
+        positions.ram = { x: cx - 340, y: cy + 420 };
+        positions.storage = { x: cx - 340, y: cy + 960 };
         delete positions.gpu;
         delete positions.case;
         delete positions.psu;
@@ -1035,7 +1035,7 @@ export function SandboxPage() {
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
       groupNodes.forEach((n) => {
         const hasComp = !!n.selectedComponentId;
-        const nodeHeight = hasComp ? NODE_HEADER_HEIGHT + 200 : NODE_HEADER_HEIGHT + 100;
+        const nodeHeight = getNodeHeight(n.category, hasComp);
         minX = Math.min(minX, n.x);
         minY = Math.min(minY, n.y);
         maxX = Math.max(maxX, n.x + NODE_WIDTH);
