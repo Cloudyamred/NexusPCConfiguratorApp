@@ -180,6 +180,26 @@ function getImageKeysForComponent(category: string, comp?: ComponentData | null)
       if (type) return [`cpu_cooler_${_norm(type)}`, category];
       return [category];
     }
+    case "monitor": {
+      const brand = _norm(comp.brand || "");
+      if (brand) return [`monitor_${brand}`, category];
+      return [category];
+    }
+    case "router": {
+      const brand = _norm(comp.brand || "");
+      if (brand) return [`router_${brand}`, category];
+      return [category];
+    }
+    case "mouse": {
+      const brand = _norm(comp.brand || "");
+      if (brand) return [`mouse_${brand}`, category];
+      return [category];
+    }
+    case "keyboard": {
+      const brand = _norm(comp.brand || "");
+      if (brand) return [`keyboard_${brand}`, category];
+      return [category];
+    }
     default:
       return [category];
   }
