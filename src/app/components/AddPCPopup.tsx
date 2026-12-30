@@ -54,7 +54,8 @@ export function AddPCPopup({ onAddFormFactor, onLoadTemplate }: AddPCPopupProps)
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.9 }}
             transition={{ type: "spring", damping: 20, stiffness: 300 }}
-            className="grid grid-cols-3 sm:flex sm:flex-row gap-2 p-3 rounded-xl bg-[#1a1a2e]/95 border border-gray-700 backdrop-blur-sm shadow-2xl w-full sm:w-auto max-w-[calc(100vw-2rem)] sm:max-w-none"
+            className="grid grid-cols-3 sm:flex sm:flex-row gap-2 p-3 rounded-xl border backdrop-blur-sm shadow-2xl w-full sm:w-auto max-w-[calc(100vw-2rem)] sm:max-w-none"
+            style={{ background: "var(--nx-panel)", borderColor: "var(--nx-border)" }}
           >
             {cards.map((card, i) => (
               <motion.button
@@ -67,40 +68,49 @@ export function AddPCPopup({ onAddFormFactor, onLoadTemplate }: AddPCPopupProps)
                     ? handleFormFactor(card.id)
                     : handleTemplate(card.id)
                 }
-                className="flex flex-col items-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2.5 sm:py-3 rounded-lg border border-gray-700 bg-gray-800/60 hover:border-teal-600 hover:bg-teal-900/20 transition-all min-w-0 sm:min-w-[80px]"
+                className="flex flex-col items-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2.5 sm:py-3 rounded-lg border transition-all min-w-0 sm:min-w-[80px]"
+                style={{ borderColor: "var(--nx-border)", background: "var(--nx-card)" }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.borderColor = activePopup === "addpc" ? "var(--nx-accent)" : "var(--nx-coral)";
+                  e.currentTarget.style.background = activePopup === "addpc" ? "rgba(0,128,128,0.15)" : "rgba(229,89,56,0.15)";
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.borderColor = "var(--nx-border)";
+                  e.currentTarget.style.background = "var(--nx-card)";
+                }}
               >
-                <span className="text-gray-300">{card.icon}</span>
-                <span className="text-[9px] sm:text-[10px] text-gray-400 font-medium truncate w-full text-center">{card.label}</span>
+                <span style={{ color: "var(--nx-text-secondary)" }}>{card.icon}</span>
+                <span className="text-[9px] sm:text-[10px] font-medium truncate w-full text-center" style={{ color: "var(--nx-text-muted)" }}>{card.label}</span>
               </motion.button>
             ))}
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Bottom segmented control */}
-      <div className="flex rounded-lg border border-gray-700 bg-[#1a1a2e]/90 overflow-hidden backdrop-blur-sm">
+      {/* Bottom segmented control — teal | coral split */}
+      <div className="flex rounded-[10px] overflow-hidden shadow-xl" style={{ border: "1px solid var(--nx-border)" }}>
         <button
           onClick={() => togglePopup("addpc")}
-          className={`flex items-center gap-2 px-5 py-2.5 text-xs font-semibold transition-all ${
-            activePopup === "addpc"
-              ? "bg-teal-900/50 text-teal-300 shadow-[inset_0_1px_0_rgba(0,128,128,0.3)]"
-              : "text-gray-400 hover:text-gray-200 hover:bg-gray-800/50"
-          }`}
+          className="flex items-center gap-2 px-5 py-2.5 text-xs font-semibold transition-all"
+          style={{
+            background: activePopup === "addpc" ? "var(--nx-accent)" : "var(--nx-panel)",
+            color: activePopup === "addpc" ? "#fff" : "var(--nx-text-secondary)",
+          }}
         >
           <Plus className="w-4 h-4" />
-          Add PC
+          add PC
         </button>
-        <div className="w-px bg-gray-700/60" />
+        <div className="w-px" style={{ background: "var(--nx-border)" }} />
         <button
           onClick={() => togglePopup("template")}
-          className={`flex items-center gap-2 px-5 py-2.5 text-xs font-semibold transition-all ${
-            activePopup === "template"
-              ? "bg-teal-900/50 text-teal-300 shadow-[inset_0_1px_0_rgba(0,128,128,0.3)]"
-              : "text-gray-400 hover:text-gray-200 hover:bg-gray-800/50"
-          }`}
+          className="flex items-center gap-2 px-5 py-2.5 text-xs font-semibold transition-all"
+          style={{
+            background: activePopup === "template" ? "var(--nx-coral)" : "var(--nx-panel)",
+            color: activePopup === "template" ? "#fff" : "var(--nx-text-secondary)",
+          }}
         >
           <LayoutTemplate className="w-4 h-4" />
-          Templates
+          template
         </button>
       </div>
     </div>

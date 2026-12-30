@@ -2,6 +2,28 @@
 
 :root {
   --font-size: 16px;
+
+  /* ── Nexus PC Design Tokens ── */
+  --nx-canvas: #0f1317;
+  --nx-panel: #033744;
+  --nx-card: rgba(16, 24, 40, 0.6);
+  --nx-card-solid: #101828;
+  --nx-border: #1e2939;
+  --nx-border-subtle: #364153;
+  --nx-accent: #008080;
+  --nx-accent-bright: #00D5BE;
+  --nx-accent-cyan: #00D3F2;
+  --nx-coral: #e55938;
+  --nx-cream: #f2e5dd;
+  --nx-mint: #84d1bf;
+  --nx-text: #ffffff;
+  --nx-text-secondary: #D1D5DC;
+  --nx-text-muted: #99A1AF;
+  --nx-text-dim: #6A7282;
+  --nx-text-faint: #4A5565;
+  --nx-text-ghost: #364153;
+
+  /* ── Shared Design System ── */
   --background: #ffffff;
   --foreground: oklch(0.145 0 0);
   --card: #ffffff;

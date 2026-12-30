@@ -92,16 +92,17 @@ function SubMenu({
   return (
     <div className="relative">
       <div
-        className={`flex items-center justify-between gap-3 px-3 py-1.5 cursor-pointer rounded text-xs text-gray-300 ${
-          isOpen ? "bg-gray-800" : "hover:bg-gray-800"
+        className={`flex items-center justify-between gap-3 px-3 py-1.5 cursor-pointer rounded text-xs ${
+          isOpen ? "bg-[var(--nx-card)]" : "hover:bg-[var(--nx-card)]"
         }`}
+        style={{ color: "var(--nx-text-secondary)" }}
         onMouseEnter={onToggle}
       >
         <div className="flex items-center gap-2">
-          <span className="text-gray-500">{item.icon}</span>
+          <span className="text-gray-500" style={{ color: "var(--nx-text-faint)" }}>{item.icon}</span>
           {item.label}
         </div>
-        <span className="text-gray-600 text-[10px]">&#9656;</span>
+        <span className="text-[10px]" style={{ color: "var(--nx-text-dim)" }}>&#9656;</span>
       </div>
       {/* Submenu flyout */}
       {isOpen && (
@@ -109,7 +110,7 @@ function SubMenu({
           className="absolute left-full top-0 z-[60]"
           style={{ paddingLeft: 4 }}
         >
-          <div className="bg-[#1a1a2e] border border-gray-700 rounded-lg shadow-2xl py-1 min-w-[160px]">
+          <div className="border rounded-lg shadow-2xl py-1 min-w-[160px]" style={{ background: "var(--nx-panel)", borderColor: "var(--nx-border)" }}>
             {item.children?.map((child) => (
               <button
                 key={child.label}
@@ -118,7 +119,10 @@ function SubMenu({
                   onAdd(child.category, child.subType);
                   onClose();
                 }}
-                className="w-full text-left px-3 py-1.5 text-xs text-gray-300 hover:bg-teal-900/40 hover:text-teal-300 transition-colors"
+                className="w-full text-left px-3 py-1.5 text-xs transition-colors hover:bg-[rgba(0,128,128,0.15)]"
+                style={{ color: "var(--nx-text-secondary)" }}
+                onMouseEnter={(e) => { e.currentTarget.style.color = "var(--nx-accent-bright)"; }}
+                onMouseLeave={(e) => { e.currentTarget.style.color = "var(--nx-text-secondary)"; }}
               >
                 {child.label}
               </button>
@@ -145,8 +149,8 @@ export function CanvasContextMenu({ x, y, onClose, onAddNode, onLoadTemplate }: 
 
       {/* Menu */}
       <div
-        className="fixed z-50 bg-[#1a1a2e] border border-gray-700 rounded-lg shadow-2xl py-1 min-w-[180px]"
-        style={{ left: clampedX, top: clampedY }}
+        className="fixed z-50 rounded-lg shadow-2xl py-1 min-w-[180px]"
+        style={{ left: clampedX, top: clampedY, background: "var(--nx-panel)", border: "1px solid var(--nx-border)" }}
         onMouseLeave={() => setOpenSubMenu(null)}
         onMouseDown={(e) => e.stopPropagation()}
       >
@@ -163,7 +167,7 @@ export function CanvasContextMenu({ x, y, onClose, onAddNode, onLoadTemplate }: 
         ))}
 
         {/* Divider */}
-        <div className="border-t border-gray-700 my-1" />
+        <div className="my-1" style={{ borderTop: "1px solid var(--nx-border)" }} />
 
         {/* Quick add - CPU, RAM, Storage, Case */}
         {[
@@ -176,26 +180,28 @@ export function CanvasContextMenu({ x, y, onClose, onAddNode, onLoadTemplate }: 
             key={item.label}
             onClick={() => { onAddNode(item.category); onClose(); }}
             onMouseEnter={() => setOpenSubMenu(null)}
-            className="w-full text-left px-3 py-1.5 text-xs text-gray-300 hover:bg-teal-900/40 hover:text-teal-300 transition-colors flex items-center gap-2"
+            className="w-full text-left px-3 py-1.5 text-xs transition-colors flex items-center gap-2 hover:bg-[rgba(0,128,128,0.15)]"
+            style={{ color: "var(--nx-text-secondary)" }}
           >
-            <span className="text-gray-500 w-3.5" />
+            <span className="w-3.5" />
             {item.label}
           </button>
         ))}
 
         {/* Divider */}
-        <div className="border-t border-gray-700 my-1" />
+        <div className="my-1" style={{ borderTop: "1px solid var(--nx-border)" }} />
 
         {/* Load Template */}
-        <div className="px-3 py-1 text-[10px] text-gray-600 uppercase tracking-wider">Load Template</div>
+        <div className="px-3 py-1 text-[10px] uppercase tracking-wider" style={{ color: "var(--nx-text-dim)" }}>Load Template</div>
         {templateItems.map((t) => (
           <button
             key={t.templateId}
             onClick={() => { onLoadTemplate(t.templateId); onClose(); }}
             onMouseEnter={() => setOpenSubMenu(null)}
-            className="w-full text-left px-3 py-1.5 text-xs text-gray-300 hover:bg-teal-900/40 hover:text-teal-300 transition-colors flex items-center gap-2"
+            className="w-full text-left px-3 py-1.5 text-xs transition-colors flex items-center gap-2 hover:bg-[rgba(0,128,128,0.15)]"
+            style={{ color: "var(--nx-text-secondary)" }}
           >
-            <span className="text-gray-500">{t.icon}</span>
+            <span style={{ color: "var(--nx-text-faint)" }}>{t.icon}</span>
             {t.label}
           </button>
         ))}

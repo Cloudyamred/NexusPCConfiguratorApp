@@ -444,11 +444,13 @@ function HeroSection() {
             >
               <div
                 ref={(el) => { cardBodyRefs.current[card.id] = el; }}
-                className="rounded-lg border border-gray-700 bg-[#1a1a2e] shadow-2xl relative overflow-visible"
+                className="rounded-lg shadow-2xl relative overflow-visible"
+                style={{ background: "var(--nx-panel)", border: "1px solid var(--nx-border)" }}
               >
                 {/* Drag handle */}
                 <div
-                  className="flex items-center justify-center h-[36px] border-b border-gray-700/60 bg-gray-800/40 rounded-t-lg cursor-grab active:cursor-grabbing"
+                  className="flex items-center justify-center h-[36px] rounded-t-lg cursor-grab active:cursor-grabbing"
+                  style={{ borderBottom: "1px solid var(--nx-border)", background: "rgba(16,24,40,0.4)" }}
                   onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); startDrag(card.id, e.clientX, e.clientY); }}
                   onTouchStart={(e) => { const t = e.touches[0]; startDrag(card.id, t.clientX, t.clientY); }}
                 >
@@ -610,8 +612,8 @@ function HeroSection() {
           }`}
           style={{
             fontFamily: "'Inter', sans-serif",
-            backgroundColor: TEAL,
-            border: "1px solid #00d3f2",
+            backgroundColor: "var(--nx-accent)",
+            border: "1px solid var(--nx-accent-cyan)",
           }}
         >
           {isAllConnected ? "Enter Sandbox Now" : "Start Build Now"}
@@ -625,7 +627,7 @@ function HeroSection() {
 // ─── Landing Page ─────────────────────────────────────────────
 export function LandingPage() {
   return (
-    <div className="min-h-screen bg-[#0a0a0f] text-white overflow-y-auto">
+    <div className="min-h-screen text-white overflow-y-auto" style={{ background: "var(--nx-canvas)" }}>
       {/* Grid background */}
       <div
         className="fixed inset-0 opacity-[0.07] pointer-events-none"
@@ -655,11 +657,12 @@ export function LandingPage() {
             ].map((item, i) => (
               <div
                 key={i}
-                className="shrink-0 w-64 md:w-72 rounded-lg border border-gray-800 bg-[#12121e] overflow-hidden snap-start transition-all hover:border-teal-900/50"
+                className="shrink-0 w-64 md:w-72 rounded-lg overflow-hidden snap-start transition-all"
+                style={{ background: "var(--nx-panel)", border: "1px solid var(--nx-border)" }}
               >
                 <div className="w-full h-40 bg-gray-800 relative group overflow-hidden">
                   <img src={item.img} alt={item.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#12121e] to-transparent opacity-60" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[var(--nx-panel)] to-transparent opacity-60" />
                 </div>
                 <div className="p-4">
                   <h3 className="text-sm font-semibold text-white mb-2">{item.title}</h3>
@@ -673,7 +676,7 @@ export function LandingPage() {
         </section>
 
         {/* ── Section 3: About ── */}
-        <section className="px-6 md:px-16 py-24 border-t border-gray-900 bg-gradient-to-b from-[#0a0a0f] to-[#0d0d14]">
+        <section className="px-6 md:px-16 py-24" style={{ borderTop: "1px solid var(--nx-border)", background: "linear-gradient(to bottom, var(--nx-canvas), #0d1117)" }}>
           <div className="max-w-4xl mx-auto text-center">
             <h2 className="text-3xl font-bold text-white mb-6">About Nexus PC</h2>
             <p className="text-base text-gray-400 leading-relaxed mb-10">
@@ -687,7 +690,7 @@ export function LandingPage() {
                 { label: "Accuracy", value: "99.9%" },
               ].map((stat, i) => (
                 <div key={i} className="flex flex-col">
-                  <span className="text-2xl font-bold text-teal-500">{stat.value}</span>
+                  <span className="text-2xl font-bold" style={{ color: "var(--nx-accent-bright)" }}>{stat.value}</span>
                   <span className="text-[10px] uppercase tracking-widest text-gray-500">{stat.label}</span>
                 </div>
               ))}

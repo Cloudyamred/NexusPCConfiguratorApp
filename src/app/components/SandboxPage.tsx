@@ -1454,7 +1454,8 @@ export function SandboxPage() {
   return (
     <div
       ref={canvasRef}
-      className="w-full h-screen bg-[#0a0a0f] relative overflow-hidden cursor-grab active:cursor-grabbing"
+      className="w-full h-screen relative overflow-hidden cursor-grab active:cursor-grabbing"
+      style={{ background: "var(--nx-canvas)" }}
       onMouseDown={handleCanvasMouseDown}
       onMouseMove={handleCanvasMouseMove}
       onMouseUp={handleCanvasMouseUp}
@@ -1515,14 +1516,15 @@ export function SandboxPage() {
       {/* Top-left controls */}
       <div className="absolute top-4 left-4 z-20 flex items-center gap-2 select-none">
         {/* Zoom indicator */}
-        <div className="bg-gray-900/80 border border-gray-700 rounded px-3 py-1.5 text-[10px] text-gray-400">
+        <div className="rounded px-3 py-1.5 text-[10px]" style={{ background: "var(--nx-card)", border: "1px solid var(--nx-border)", color: "var(--nx-text-muted)" }}>
           {Math.round(zoom * 100)}%
         </div>
 
         {/* Fit to view button */}
         <button
           onClick={fitToView}
-          className="bg-gray-900/80 border border-gray-700 rounded px-2 py-1.5 text-gray-400 hover:text-teal-400 hover:border-teal-700 transition-colors"
+          className="rounded px-2 py-1.5 transition-colors"
+          style={{ background: "var(--nx-card)", border: "1px solid var(--nx-border)", color: "var(--nx-text-muted)" }}
           title="Fit to View (F)"
         >
           <Maximize2 className="w-3.5 h-3.5" />
@@ -1531,7 +1533,8 @@ export function SandboxPage() {
         {/* Shortcuts help toggle */}
         <button
           onClick={() => setShowShortcuts((s) => !s)}
-          className="bg-gray-900/80 border border-gray-700 rounded px-2 py-1.5 text-gray-400 hover:text-teal-400 hover:border-teal-700 transition-colors"
+          className="rounded px-2 py-1.5 transition-colors"
+          style={{ background: "var(--nx-card)", border: "1px solid var(--nx-border)", color: "var(--nx-text-muted)" }}
           title="Keyboard Shortcuts (?)"
         >
           <Keyboard className="w-3.5 h-3.5" />
@@ -1540,8 +1543,8 @@ export function SandboxPage() {
 
       {/* Shortcuts popup */}
       {showShortcuts && (
-        <div className="absolute top-14 left-4 z-30 bg-[#1a1a2e]/95 border border-gray-700 rounded-lg shadow-2xl p-3 min-w-[200px] backdrop-blur-sm">
-          <div className="text-[10px] font-bold text-teal-400 uppercase tracking-wider mb-2">Keyboard Shortcuts</div>
+        <div className="absolute top-14 left-4 z-30 rounded-lg shadow-2xl p-3 min-w-[200px] backdrop-blur-sm" style={{ background: "var(--nx-panel)", border: "1px solid var(--nx-border)" }}>
+          <div className="text-[10px] font-bold uppercase tracking-wider mb-2" style={{ color: "var(--nx-accent-bright)" }}>Keyboard Shortcuts</div>
           <div className="space-y-1.5">
             {[
               ["F", "Fit to View"],
@@ -1554,8 +1557,8 @@ export function SandboxPage() {
               ["Drag", "Pan Canvas"],
             ].map(([key, desc]) => (
               <div key={key} className="flex justify-between gap-4 text-[10px]">
-                <kbd className="bg-gray-800 border border-gray-600 rounded px-1.5 py-0.5 text-gray-300 font-mono text-[9px]">{key}</kbd>
-                <span className="text-gray-500">{desc}</span>
+                <kbd className="rounded px-1.5 py-0.5 font-mono text-[9px]" style={{ background: "var(--nx-card-solid)", border: "1px solid var(--nx-border-subtle)", color: "var(--nx-text-secondary)" }}>{key}</kbd>
+                <span style={{ color: "var(--nx-text-faint)" }}>{desc}</span>
               </div>
             ))}
           </div>

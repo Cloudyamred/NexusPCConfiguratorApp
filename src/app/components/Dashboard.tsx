@@ -30,8 +30,8 @@ interface DashboardProps {
 function InfoTooltip({ text }: { text: string }) {
   return (
     <div className="group relative inline-flex">
-      <Info className="w-3.5 h-3.5 text-gray-500 cursor-help" />
-      <div className="hidden group-hover:block absolute left-6 top-0 z-50 bg-gray-800 border border-gray-700 rounded px-3 py-2 text-[10px] text-gray-300 w-52 shadow-xl whitespace-normal">
+      <Info className="w-3.5 h-3.5 text-[var(--nx-text-dim)] cursor-help" />
+      <div className="hidden group-hover:block absolute left-6 top-0 z-50 bg-[var(--nx-card-solid)] border border-[var(--nx-border)] rounded px-3 py-2 text-[10px] text-[var(--nx-text-muted)] w-52 shadow-xl whitespace-normal">
         {text}
       </div>
     </div>
@@ -42,10 +42,10 @@ function PerformanceBar({ label, value, color }: { label: string; value: number;
   return (
     <div className="space-y-1">
       <div className="flex justify-between text-[10px]">
-        <span className="text-gray-400">{label}</span>
+        <span className="text-[var(--nx-text-dim)]">{label}</span>
         <span className="text-white font-mono">{value}%</span>
       </div>
-      <div className="w-full bg-gray-800 rounded-full h-2 overflow-hidden">
+      <div className="w-full bg-[var(--nx-card-solid)] rounded-full h-2 overflow-hidden">
         <div
           className="h-full rounded-full transition-all duration-700 ease-out"
           style={{ width: `${value}%`, background: color }}
@@ -70,12 +70,12 @@ function SpeedTierBar({ label, minMbps, maxMbps, color, active, perBuildSpeed }:
   return (
     <div className="space-y-1">
       <div className="flex justify-between text-[10px]">
-        <span className={active ? "text-gray-300" : "text-gray-600"}>{label}</span>
-        <span className={`font-mono ${active ? "text-white" : "text-gray-600"}`}>
+        <span className={active ? "text-[var(--nx-text-secondary)]" : "text-[var(--nx-text-dim)]"}>{label}</span>
+        <span className={`font-mono ${active ? "text-white" : "text-[var(--nx-text-dim)]"}`}>
           {minMbps > 0 ? `${minMbps}-${maxMbps}` : `<${maxMbps}`} Mbps
         </span>
       </div>
-      <div className="w-full bg-gray-800 rounded-full h-2 overflow-hidden">
+      <div className="w-full bg-[var(--nx-card-solid)] rounded-full h-2 overflow-hidden">
         <div
           className="h-full rounded-full transition-all duration-700 ease-out"
           style={{
@@ -102,16 +102,16 @@ function BuildSection({ build, defaultOpen }: { build: BuildResult; defaultOpen:
   const catColor = CATEGORY_COLORS[build.category] || "#6b7280";
 
   return (
-    <div className="bg-gray-900/60 border border-gray-800 rounded-lg overflow-hidden">
+    <div className="bg-[var(--nx-card)] border border-[var(--nx-border)] rounded-[10px] overflow-hidden">
       {/* Build header */}
       <button
         onClick={() => setExpanded(!expanded)}
-        className="w-full flex items-center gap-2 px-3 py-2 hover:bg-gray-800/40 transition-colors"
+        className="w-full flex items-center gap-2 px-3 py-2 hover:bg-[var(--nx-card-solid)]/40 transition-colors"
       >
         <div className="w-1.5 h-8 rounded-full" style={{ background: catColor }} />
         <div className="flex-1 text-left">
           <div className="text-xs font-semibold text-white">{build.name}</div>
-          <div className="text-[10px] text-gray-500 flex items-center gap-2">
+          <div className="text-[10px] text-[var(--nx-text-faint)] flex items-center gap-2">
             {build.category && (
               <span style={{ color: catColor }}>{build.category}</span>
             )}
@@ -120,17 +120,17 @@ function BuildSection({ build, defaultOpen }: { build: BuildResult; defaultOpen:
             <span>${r.total_price_usd.toLocaleString()}</span>
           </div>
         </div>
-        {expanded ? <ChevronUp className="w-3.5 h-3.5 text-gray-500" /> : <ChevronDown className="w-3.5 h-3.5 text-gray-500" />}
+        {expanded ? <ChevronUp className="w-3.5 h-3.5 text-[var(--nx-text-faint)]" /> : <ChevronDown className="w-3.5 h-3.5 text-[var(--nx-text-faint)]" />}
       </button>
 
       {expanded && (
-        <div className="px-3 pb-3 space-y-3 border-t border-gray-800">
+        <div className="px-3 pb-3 space-y-3 border-t border-[var(--nx-border)]">
           {/* Big Score */}
           <div className="text-center pt-3">
-            <div className="text-4xl font-black tabular-nums" style={{ color: "#008080" }}>
+            <div className="text-4xl font-black tabular-nums" style={{ color: "var(--nx-accent)" }}>
               {r.big_score}
             </div>
-            <div className="text-[9px] text-gray-500 uppercase tracking-widest mt-0.5">Score</div>
+            <div className="text-[9px] text-[var(--nx-text-faint)] uppercase tracking-widest mt-0.5">Score</div>
           </div>
 
           {/* Performance bars */}
@@ -200,46 +200,47 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
       {/* Toggle button */}
       <button
         onClick={onToggle}
-        className="absolute top-4 right-4 z-30 bg-gray-800 border border-gray-700 rounded-lg p-2 hover:bg-gray-700 transition-colors"
+        className="absolute top-4 right-4 z-30 border rounded-lg p-2 transition-colors"
+        style={{ background: "var(--nx-card-solid)", borderColor: "var(--nx-border)" }}
         title={open ? "Hide Dashboard (D)" : "Show Dashboard (D)"}
       >
-        {open ? <ChevronRight className="w-4 h-4 text-gray-400" /> : <ChevronLeft className="w-4 h-4 text-gray-400" />}
+        {open ? <ChevronRight className="w-4 h-4 text-[var(--nx-text-muted)]" /> : <ChevronLeft className="w-4 h-4 text-[var(--nx-text-muted)]" />}
       </button>
 
       {/* Sidebar */}
       <div
-        className={`absolute top-0 right-0 h-full bg-[#12121f] border-l border-gray-800 z-20 transition-transform duration-300 ease-in-out overflow-y-auto ${
+        className={`absolute top-0 right-0 h-full z-20 transition-transform duration-300 ease-in-out overflow-y-auto ${
           open ? "translate-x-0" : "translate-x-full"
         }`}
-        style={{ width: 300 }}
+        style={{ width: 300, background: "var(--nx-panel)", borderLeft: "1px solid var(--nx-border)" }}
       >
         <div className="p-4 space-y-4">
-          <h2 className="text-sm font-bold text-white tracking-wider uppercase flex items-center gap-2">
-            <Gauge className="w-4 h-4 text-teal-400" />
+          <h2 className="text-sm font-bold tracking-[0.7px] uppercase flex items-center gap-2" style={{ color: "var(--nx-text)" }}>
+            <Gauge className="w-4 h-4" style={{ color: "var(--nx-accent-bright)" }} />
             Dashboard
           </h2>
 
           {/* Combined Summary (show when multiple builds) */}
           {buildResults.length > 1 && (
-            <div className="bg-gray-900/60 border border-gray-800 rounded-lg p-3">
+            <div className="border rounded-[10px] p-3" style={{ background: "var(--nx-card)", borderColor: "var(--nx-border)" }}>
               <div className="flex items-center gap-2 mb-2">
-                <Layers className="w-3.5 h-3.5 text-teal-400" />
+                <Layers className="w-3.5 h-3.5" style={{ color: "var(--nx-accent-bright)" }} />
                 <span className="text-[10px] font-semibold text-white uppercase tracking-wider">
                   All Builds ({buildResults.length})
                 </span>
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <div className="text-center">
-                  <div className="text-lg font-black text-teal-400 font-mono">{totals.avgScore}</div>
-                  <div className="text-[8px] text-gray-500 uppercase">Avg Score</div>
+                  <div className="text-lg font-black font-mono" style={{ color: "var(--nx-accent-bright)" }}>{totals.avgScore}</div>
+                  <div className="text-[8px] text-[var(--nx-text-faint)] uppercase">Avg Score</div>
                 </div>
                 <div className="text-center">
                   <div className="text-lg font-black text-emerald-400 font-mono">${totals.totalPrice.toLocaleString()}</div>
-                  <div className="text-[8px] text-gray-500 uppercase">Total</div>
+                  <div className="text-[8px] text-[var(--nx-text-faint)] uppercase">Total</div>
                 </div>
                 <div className="text-center">
                   <div className="text-lg font-black text-amber-400 font-mono">{totals.totalWattage}W</div>
-                  <div className="text-[8px] text-gray-500 uppercase">Power</div>
+                  <div className="text-[8px] text-[var(--nx-text-faint)] uppercase">Power</div>
                 </div>
               </div>
               {totals.totalIssues > 0 && (
@@ -262,19 +263,19 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
               ))}
             </div>
           ) : (
-            <div className="bg-gray-900/60 border border-gray-800 rounded-lg p-4 text-center">
-              <BarChart3 className="w-8 h-8 text-gray-700 mx-auto mb-2" />
-              <div className="text-xs text-gray-500">No builds on canvas</div>
-              <div className="text-[10px] text-gray-600 mt-1">
+            <div className="border rounded-[10px] p-4 text-center" style={{ background: "var(--nx-card)", borderColor: "var(--nx-border)" }}>
+              <BarChart3 className="w-8 h-8 mx-auto mb-2" style={{ color: "var(--nx-border-subtle)" }} />
+              <div className="text-xs" style={{ color: "var(--nx-text-dim)" }}>No builds on canvas</div>
+              <div className="text-[10px] mt-1" style={{ color: "var(--nx-text-faint)" }}>
                 Add components and connect them to see performance & power stats
               </div>
             </div>
           )}
 
           {/* Internet Speed Estimation */}
-          <div className="bg-gray-900/60 border border-gray-800 rounded-lg p-3">
+          <div className="border rounded-[10px] p-3" style={{ background: "var(--nx-card)", borderColor: "var(--nx-border)" }}>
             <div className="flex items-center gap-2 mb-3">
-              <Wifi className="w-4 h-4 text-cyan-400" />
+              <Wifi className="w-4 h-4" style={{ color: "var(--nx-accent-cyan)" }} />
               <span className="text-xs font-semibold text-white">Internet Speed</span>
               <InfoTooltip text="Estimated per-build bandwidth based on connected router and number of connected PC builds. Add a Router/WiFi node and connect it to group network ports." />
             </div>
@@ -282,13 +283,13 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
             {networkInfo && networkInfo.maxSpeedMbps > 0 ? (
               <>
                 <div className="text-center mb-3">
-                  <div className="text-3xl font-black text-cyan-400 font-mono">
+                  <div className="text-3xl font-black font-mono" style={{ color: "var(--nx-accent-cyan)" }}>
                     {perBuildSpeed.toLocaleString()}
                   </div>
-                  <div className="text-[10px] text-gray-500 uppercase tracking-widest mt-1">
+                  <div className="text-[10px] uppercase tracking-widest mt-1" style={{ color: "var(--nx-text-faint)" }}>
                     Mbps / Build
                   </div>
-                  <div className="text-[9px] text-gray-600 mt-0.5">
+                  <div className="text-[9px] mt-0.5" style={{ color: "var(--nx-text-dim)" }}>
                     {networkInfo.routerName} &middot; {networkInfo.connectedBuilds} build{networkInfo.connectedBuilds !== 1 ? "s" : ""} connected
                   </div>
                 </div>
@@ -309,8 +310,8 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
               </>
             ) : (
               <div className="text-center py-3">
-                <div className="text-xs text-gray-600">No router connected</div>
-                <div className="text-[10px] text-gray-700 mt-1">
+                <div className="text-xs" style={{ color: "var(--nx-text-dim)" }}>No router connected</div>
+                <div className="text-[10px] mt-1" style={{ color: "var(--nx-text-ghost)" }}>
                   Add a Router/WiFi node and connect it via group network ports
                 </div>
               </div>
@@ -318,15 +319,15 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
           </div>
 
           {/* Export */}
-          <div className="bg-gray-900/60 border border-gray-800 rounded-lg p-3">
+          <div className="border rounded-[10px] p-3" style={{ background: "var(--nx-card)", borderColor: "var(--nx-border)" }}>
             <div className="flex items-center gap-2 mb-3">
-              <Download className="w-4 h-4 text-gray-400" />
+              <Download className="w-4 h-4" style={{ color: "var(--nx-text-muted)" }} />
               <span className="text-xs font-semibold text-white">Export</span>
             </div>
             <button
               onClick={onExport}
-              className="w-full py-2 rounded text-xs font-semibold text-white transition-all hover:opacity-90"
-              style={{ backgroundColor: "#008080" }}
+              className="w-full py-2 rounded text-xs font-semibold text-white transition-all hover:brightness-110"
+              style={{ backgroundColor: "var(--nx-coral)" }}
             >
               Export Build (.txt)
             </button>

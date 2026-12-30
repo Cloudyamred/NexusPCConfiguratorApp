@@ -420,16 +420,17 @@ export const PCNode = memo(function PCNode({
           : { type: "spring", stiffness: 500, damping: 30, mass: 0.8 }
       }
     >
-      <div className="rounded-lg border border-gray-700 bg-[#1a1a2e] shadow-xl overflow-visible">
+      <div className="rounded-lg border border-[var(--nx-border)] bg-[var(--nx-panel)] shadow-xl overflow-visible">
         {/* Header - draggable */}
         <div
-          className="flex items-center gap-2 px-3 py-3 border-b border-gray-700/60 bg-gray-800/40 rounded-t-lg cursor-grab active:cursor-grabbing"
+          className="flex items-center gap-2 px-3 py-3 border-b border-[var(--nx-border)] rounded-t-lg cursor-grab active:cursor-grabbing"
+          style={{ background: "rgba(16,24,40,0.4)" }}
           onMouseDown={(e) => {
             e.stopPropagation();
             onDragStart(id, e);
           }}
         >
-          <span className="text-teal-400">{iconMap[category] || <Box className="w-4 h-4" />}</span>
+          <span style={{ color: "var(--nx-accent-bright)" }}>{iconMap[category] || <Box className="w-4 h-4" />}</span>
           <span className="text-xs font-semibold text-white truncate flex-1">{title}</span>
           <button
             onClick={(e) => { e.stopPropagation(); onDelete(id); }}
