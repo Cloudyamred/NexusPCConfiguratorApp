@@ -229,7 +229,7 @@ app.get("/make-server-6a3a96ed/node-map", async (c) => {
   }
 });
 
-// ────────────────────────────────────────────────────────────
+// ────────────────────────────────��───────────────────────────
 // POST CALCULATE — Accepts a build (component IDs) and returns
 // performance scores, power estimation, and total price.
 // ─────────────────────────────────────────────────────────────
@@ -545,7 +545,7 @@ app.delete("/make-server-6a3a96ed/builds/:id", async (c) => {
 // ─────────────────────────────────────────────────────────────
 // PRODUCT IMAGES — Upload / Get / List category images
 // Stored in Supabase Storage bucket
-// ────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────���─────────
 
 const VALID_CATEGORIES = [
   "cpu", "motherboard", "gpu", "ram", "storage", "psu", "case",
@@ -817,7 +817,7 @@ app.post("/make-server-6a3a96ed/product-image-apply", async (c) => {
   }
 });
 
-// ─────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────���──────────────────
 // OPEN ICECAT — Product search & image fetching
 // Uses Icecat's live JSON API to find PC component images
 // Docs: https://icecat.biz/en/menu/open-icecat-api
@@ -829,6 +829,10 @@ function getIcecatAuth(): string {
   const username = Deno.env.get("ICECAT_USERNAME") || "";
   const apiKey = Deno.env.get("ICECAT_API_KEY") || "";
   return "Basic " + btoa(`${username}:${apiKey}`);
+}
+
+function getIcecatUsername(): string {
+  return Deno.env.get("ICECAT_USERNAME") || "";
 }
 
 // Search Icecat by brand + product code/name
@@ -846,7 +850,7 @@ app.get("/make-server-6a3a96ed/icecat/search", async (c) => {
     }
 
     // Build Icecat API URL
-    const params = new URLSearchParams({ Language: lang });
+    const params = new URLSearchParams({ UserName: getIcecatUsername(), lang: lang });
     if (brand) params.set("Brand", brand);
     if (productCode) params.set("ProductCode", productCode);
     // If free-text query provided, use Icecat's full-text search endpoint
@@ -1050,7 +1054,8 @@ app.post("/make-server-6a3a96ed/icecat/bulk-search", async (c) => {
     for (const comp of components) {
       try {
         const params = new URLSearchParams({
-          Language: "en",
+          UserName: getIcecatUsername(),
+          lang: "en",
           Brand: comp.brand || "",
           ProductCode: comp.name || "",
         });
