@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { createPortal } from "react-dom";
 import { getComponentsByCategory, getComponentById, type ComponentData } from "./store";
+import { getAllProductImages } from "./api";
 
 // ── Human-readable spec labels ──
 const SPEC_LABELS: Record<string, string> = {
@@ -102,6 +103,36 @@ const categoryImages: Record<string, string> = {
   mouse: "https://images.unsplash.com/photo-1770795945641-b05670167c8f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxnYW1pbmclMjBtb3VzZSUyMGlzb2xhdGVkJTIwZGFyayUyMGJhY2tncm91bmR8ZW58MXx8fHwxNzcyNTAwMzY2fDA&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
   router: "https://images.unsplash.com/photo-1767775776197-2696328efcfd?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHx3aWZpJTIwcm91dGVyJTIwaXNvbGF0ZWQlMjBkYXJrJTIwYmFja2dyb3VuZHxlbnwxfHx8fDE3NzI1MDAzNjZ8MA&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
 };
+
+// ── Load custom images from Supabase Storage (overrides Unsplash fallbacks) ──
+let _storageImagesFetched = false;
+const _storageImageListeners = new Set<() => void>();
+
+/** Call this to notify all mounted PCNode components to re-render with new images */
+export function notifyImageUpdate() {
+  _storageImageListeners.forEach((fn) => fn());
+}
+
+/** Merge storage URLs into categoryImages (called once on startup + after uploads) */
+export async function refreshCategoryImages() {
+  try {
+    const storageUrls = await getAllProductImages();
+    if (storageUrls && typeof storageUrls === "object") {
+      Object.entries(storageUrls).forEach(([cat, url]) => {
+        if (url) categoryImages[cat] = url;
+      });
+      notifyImageUpdate();
+    }
+  } catch (err) {
+    console.log("Failed to load storage images, using Unsplash fallbacks:", err);
+  }
+  _storageImagesFetched = true;
+}
+
+// Fire-and-forget: load storage images on module init
+if (!_storageImagesFetched) {
+  refreshCategoryImages();
+}
 
 const categoryLabels: Record<string, string> = {
   cpu: "CPU",
@@ -403,10 +434,18 @@ export const PCNode = memo(function PCNode({
   const [filterBypassed, setFilterBypassed] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [, forceRender] = useState(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const nodeRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const wasDraggingRef = useRef(false);
+
+  // Subscribe to image updates from storage
+  useEffect(() => {
+    const cb = () => forceRender((n) => n + 1);
+    _storageImageListeners.add(cb);
+    return () => { _storageImageListeners.delete(cb); };
+  }, []);
 
   // Close dropdown when clicking/touching outside
   useEffect(() => {

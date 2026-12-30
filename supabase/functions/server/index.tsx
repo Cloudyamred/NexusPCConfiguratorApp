@@ -1,6 +1,7 @@
 import { Hono } from "npm:hono";
 import { cors } from "npm:hono/cors";
 import { logger } from "npm:hono/logger";
+import { createClient } from "npm:@supabase/supabase-js@2";
 import * as kv from "./kv_store.tsx";
 import {
   catalogComponents,
@@ -13,6 +14,31 @@ import {
 } from "./seed_data.tsx";
 
 const app = new Hono();
+
+// ── Supabase client for Storage ──
+const supabase = createClient(
+  Deno.env.get("SUPABASE_URL")!,
+  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+);
+
+const BUCKET_NAME = "make-6a3a96ed-product-images";
+
+// Idempotently create bucket on startup
+(async () => {
+  try {
+    const { data: buckets } = await supabase.storage.listBuckets();
+    const bucketExists = buckets?.some((bucket: any) => bucket.name === BUCKET_NAME);
+    if (!bucketExists) {
+      const { error } = await supabase.storage.createBucket(BUCKET_NAME, { public: false });
+      if (error) console.log("Bucket creation error:", error);
+      else console.log(`Bucket '${BUCKET_NAME}' created.`);
+    } else {
+      console.log(`Bucket '${BUCKET_NAME}' already exists.`);
+    }
+  } catch (e) {
+    console.log("Bucket init error:", e);
+  }
+})();
 
 // Enable logger
 app.use('*', logger(console.log));
@@ -203,7 +229,7 @@ app.get("/make-server-6a3a96ed/node-map", async (c) => {
   }
 });
 
-// ─────────────────────────────────────────────────────────────
+// ──────────────────────────────��──────────────────────────────
 // POST CALCULATE — Accepts a build (component IDs) and returns
 // performance scores, power estimation, and total price.
 // ─────────────────────────────────────────────────────────────
@@ -513,6 +539,215 @@ app.delete("/make-server-6a3a96ed/builds/:id", async (c) => {
   } catch (error) {
     console.log("Build delete error:", error);
     return c.json({ status: "error", message: `Build delete failed: ${error}` }, 500);
+  }
+});
+
+// ─────────────────────────────────────────────────────────────
+// PRODUCT IMAGES — Upload / Get / List category images
+// Stored in Supabase Storage bucket
+// ─────────────────────────────────────────────────────────────
+
+const VALID_CATEGORIES = [
+  "cpu", "motherboard", "gpu", "ram", "storage", "psu", "case",
+  "cpu_cooler", "case_fan", "rgb", "monitor", "keyboard", "mouse", "router",
+];
+
+// Upload an image for a category (multipart form data)
+app.post("/make-server-6a3a96ed/product-images/:category", async (c) => {
+  try {
+    const category = c.req.param("category");
+    if (!VALID_CATEGORIES.includes(category)) {
+      return c.json({ status: "error", message: `Invalid category '${category}'. Valid: ${VALID_CATEGORIES.join(", ")}` }, 400);
+    }
+
+    const formData = await c.req.formData();
+    const file = formData.get("file") as File | null;
+    if (!file) {
+      return c.json({ status: "error", message: "No file provided. Send as multipart form with field name 'file'." }, 400);
+    }
+
+    // Validate file type
+    const allowedTypes = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/avif"];
+    if (!allowedTypes.includes(file.type)) {
+      return c.json({ status: "error", message: `Invalid file type '${file.type}'. Allowed: ${allowedTypes.join(", ")}` }, 400);
+    }
+
+    // Determine extension from mime type
+    const extMap: Record<string, string> = {
+      "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp",
+      "image/gif": "gif", "image/avif": "avif",
+    };
+    const ext = extMap[file.type] || "png";
+    const filePath = `${category}.${ext}`;
+
+    // Read file buffer
+    const arrayBuffer = await file.arrayBuffer();
+    const uint8 = new Uint8Array(arrayBuffer);
+
+    // Delete any existing file for this category (different extension possible)
+    const { data: existingFiles } = await supabase.storage.from(BUCKET_NAME).list("", {
+      search: category,
+    });
+    if (existingFiles && existingFiles.length > 0) {
+      const toDelete = existingFiles
+        .filter((f: any) => f.name.startsWith(category + "."))
+        .map((f: any) => f.name);
+      if (toDelete.length > 0) {
+        await supabase.storage.from(BUCKET_NAME).remove(toDelete);
+        console.log(`Deleted old images for '${category}':`, toDelete);
+      }
+    }
+
+    // Upload new file
+    const { error: uploadError } = await supabase.storage
+      .from(BUCKET_NAME)
+      .upload(filePath, uint8, {
+        contentType: file.type,
+        upsert: true,
+      });
+
+    if (uploadError) {
+      console.log("Upload error:", uploadError);
+      return c.json({ status: "error", message: `Upload failed: ${uploadError.message}` }, 500);
+    }
+
+    // Generate signed URL (1 hour expiry)
+    const { data: signedData, error: signError } = await supabase.storage
+      .from(BUCKET_NAME)
+      .createSignedUrl(filePath, 3600);
+
+    if (signError) {
+      console.log("Signed URL error:", signError);
+      return c.json({ status: "error", message: `Signed URL failed: ${signError.message}` }, 500);
+    }
+
+    console.log(`Image uploaded for '${category}': ${filePath}`);
+    return c.json({
+      status: "ok",
+      data: {
+        category,
+        file: filePath,
+        signedUrl: signedData.signedUrl,
+        contentType: file.type,
+        size: uint8.length,
+      },
+    });
+  } catch (error) {
+    console.log("Product image upload error:", error);
+    return c.json({ status: "error", message: `Product image upload failed: ${error}` }, 500);
+  }
+});
+
+// Get signed URL for a single category image
+app.get("/make-server-6a3a96ed/product-images/:category", async (c) => {
+  try {
+    const category = c.req.param("category");
+
+    // List files for this category
+    const { data: files, error: listError } = await supabase.storage.from(BUCKET_NAME).list("", {
+      search: category,
+    });
+
+    if (listError) {
+      console.log("List error:", listError);
+      return c.json({ status: "error", message: `List failed: ${listError.message}` }, 500);
+    }
+
+    const match = files?.find((f: any) => f.name.startsWith(category + "."));
+    if (!match) {
+      return c.json({ status: "ok", data: null, message: `No image for '${category}'` });
+    }
+
+    const { data: signedData, error: signError } = await supabase.storage
+      .from(BUCKET_NAME)
+      .createSignedUrl(match.name, 3600);
+
+    if (signError) {
+      return c.json({ status: "error", message: `Signed URL failed: ${signError.message}` }, 500);
+    }
+
+    return c.json({
+      status: "ok",
+      data: {
+        category,
+        file: match.name,
+        signedUrl: signedData.signedUrl,
+        size: match.metadata?.size,
+      },
+    });
+  } catch (error) {
+    console.log("Product image get error:", error);
+    return c.json({ status: "error", message: `Product image get failed: ${error}` }, 500);
+  }
+});
+
+// List all uploaded category images with signed URLs
+app.get("/make-server-6a3a96ed/product-images", async (c) => {
+  try {
+    const { data: files, error: listError } = await supabase.storage.from(BUCKET_NAME).list("", {
+      limit: 100,
+    });
+
+    if (listError) {
+      console.log("List all error:", listError);
+      return c.json({ status: "error", message: `List failed: ${listError.message}` }, 500);
+    }
+
+    if (!files || files.length === 0) {
+      return c.json({ status: "ok", data: {} });
+    }
+
+    // Filter to valid category image files
+    const imageFiles = files.filter((f: any) => {
+      const name = f.name;
+      return VALID_CATEGORIES.some((cat) => name.startsWith(cat + "."));
+    });
+
+    // Batch create signed URLs
+    const result: Record<string, string> = {};
+    await Promise.all(
+      imageFiles.map(async (f: any) => {
+        const category = f.name.split(".")[0];
+        const { data: signedData } = await supabase.storage
+          .from(BUCKET_NAME)
+          .createSignedUrl(f.name, 3600);
+        if (signedData?.signedUrl) {
+          result[category] = signedData.signedUrl;
+        }
+      })
+    );
+
+    return c.json({ status: "ok", data: result });
+  } catch (error) {
+    console.log("Product images list error:", error);
+    return c.json({ status: "error", message: `Product images list failed: ${error}` }, 500);
+  }
+});
+
+// Delete a category image
+app.delete("/make-server-6a3a96ed/product-images/:category", async (c) => {
+  try {
+    const category = c.req.param("category");
+
+    const { data: files } = await supabase.storage.from(BUCKET_NAME).list("", {
+      search: category,
+    });
+
+    const toDelete = files?.filter((f: any) => f.name.startsWith(category + ".")).map((f: any) => f.name) || [];
+    if (toDelete.length === 0) {
+      return c.json({ status: "ok", message: `No image found for '${category}'` });
+    }
+
+    const { error } = await supabase.storage.from(BUCKET_NAME).remove(toDelete);
+    if (error) {
+      return c.json({ status: "error", message: `Delete failed: ${error.message}` }, 500);
+    }
+
+    console.log(`Deleted images for '${category}':`, toDelete);
+    return c.json({ status: "ok", message: `Image for '${category}' deleted.` });
+  } catch (error) {
+    console.log("Product image delete error:", error);
+    return c.json({ status: "error", message: `Product image delete failed: ${error}` }, 500);
   }
 });
 

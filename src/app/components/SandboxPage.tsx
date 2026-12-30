@@ -15,6 +15,7 @@ import { EdgeRenderer } from "./EdgeRenderer";
 import { GroupRenderer, type GroupMeta } from "./GroupRenderer";
 import { CanvasControls } from "./CanvasControls";
 import { MiniMap } from "./MiniMap";
+import { ImageManager } from "./ImageManager";
 import {
   useCanvasGestures,
   arePortsCompatible,
@@ -48,6 +49,9 @@ export function SandboxPage() {
   // ── Tidy layout animation state ──
   const [layoutAnimating, setLayoutAnimating] = useState(false);
   const [layoutOrderMap, setLayoutOrderMap] = useState<Record<string, number>>({});
+
+  // ── Image Manager ──
+  const [imageManagerOpen, setImageManagerOpen] = useState(false);
 
   // ── Build persistence (save/load) ──
   const [saveLoadOpen, setSaveLoadOpen] = useState(false);
@@ -1205,6 +1209,13 @@ export function SandboxPage() {
           const rect = e.currentTarget.getBoundingClientRect();
           setContextMenu({ x: rect.left, y: rect.bottom + 8 });
         }}
+        onOpenImageManager={() => setImageManagerOpen(true)}
+      />
+
+      {/* Image Manager modal */}
+      <ImageManager
+        open={imageManagerOpen}
+        onClose={() => setImageManagerOpen(false)}
       />
 
       {/* Context menu */}
