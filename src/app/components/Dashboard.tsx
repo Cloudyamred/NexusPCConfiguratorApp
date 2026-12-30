@@ -1,10 +1,35 @@
-import { memo, useState, useMemo, useRef, useEffect } from "react";
-import {
-  Info, Zap, DollarSign, Download, BarChart3,
-  ChevronRight, ChevronLeft, Gauge, Wifi, ChevronDown, ChevronUp,
-  Layers, RotateCcw,
-} from "lucide-react";
 import type { CalculationResult } from "./store";
+
+/* ── Custom scrollbar CSS for the dashboard ── */
+const DASHBOARD_SCROLLBAR_CSS = `
+.nx-scrollbar {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+.nx-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.nx-scrollbar::-webkit-scrollbar-track {
+  background: rgba(2, 45, 56, 0.5);
+  border-radius: 3px;
+}
+.nx-scrollbar::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(0, 195, 232, 0.35), rgba(0, 128, 160, 0.25));
+  border-radius: 3px;
+  border: 1px solid rgba(0, 195, 232, 0.12);
+}
+.nx-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, rgba(0, 195, 232, 0.55), rgba(0, 128, 160, 0.4));
+}
+.nx-scrollbar::-webkit-scrollbar-thumb:active {
+  background: linear-gradient(180deg, rgba(0, 195, 232, 0.7), rgba(0, 128, 160, 0.55));
+}
+/* Firefox */
+.nx-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 195, 232, 0.3) rgba(2, 45, 56, 0.5);
+}
+`;
 
 export interface NetworkInfo {
   maxSpeedMbps: number;
@@ -351,6 +376,9 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
 
   return (
     <>
+      {/* Inject custom scrollbar styles */}
+      <style>{DASHBOARD_SCROLLBAR_CSS}</style>
+
       {/* Tap-outside overlay to close on mobile */}
       {open && (
         <div
@@ -389,7 +417,7 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
           boxShadow: "-4px 0 24px rgba(0,0,0,0.2)",
         }}
       >
-        <div className="p-4 space-y-6 flex-1 overflow-y-auto">
+        <div className="p-4 space-y-6 flex-1 overflow-y-auto nx-scrollbar">
           {/* Dashboard heading — vertically centered with the toggle button */}
           <div className="flex items-center gap-2 h-[36px]">
             <Gauge className="w-4 h-4" style={{ color: "var(--nx-accent-bright)" }} />
