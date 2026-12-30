@@ -22,8 +22,9 @@ function getPortPosition(
   portId: string,
   ports: PortDef[],
   hasSelectedComponent: boolean
-): { x: number; y: number } {
-  const side = ports.find((p) => p.id === portId)?.side;
+): { x: number; y: number; side: "left" | "right" } {
+  const port = ports.find((p) => p.id === portId);
+  const side = port?.side ?? "right";
   const sidePorts = ports.filter((p) => p.side === side);
   const idx = sidePorts.findIndex((p) => p.id === portId);
   const totalHeight = hasSelectedComponent ? 180 : 80;
@@ -33,6 +34,7 @@ function getPortPosition(
   return {
     x: node.x + (side === "left" ? 0 : NODE_WIDTH),
     y: node.y + top + 6,
+    side,
   };
 }
 
@@ -71,10 +73,43 @@ export function SandboxPage() {
   // Component map
   const nodeComponentMapRef = useRef<Record<string, string>>({});
   const calcTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const nodesRef = useRef<PCNodeState[]>([]);
+  nodesRef.current = nodes;
+
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const panOffsetRef = useRef(panOffset);
+  panOffsetRef.current = panOffset;
 
   const components = useStore((s) => s.components);
   const templates = useStore((s) => s.templates);
   const canvasRef = useRef<HTMLDivElement>(null);
+
+  // ── Wheel zoom with native event (non-passive) ──
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? 0.92 : 1.08;
+      const currentZoom = zoomRef.current;
+      const newZoom = Math.min(2, Math.max(0.15, currentZoom * delta));
+      const currentPan = panOffsetRef.current;
+
+      const rect = el.getBoundingClientRect();
+      const cx = e.clientX - rect.left;
+      const cy = e.clientY - rect.top;
+      setPanOffset({
+        x: cx - ((cx - currentPan.x) * newZoom) / currentZoom,
+        y: cy - ((cy - currentPan.y) * newZoom) / currentZoom,
+      });
+      setZoom(newZoom);
+    };
+
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
 
   // ── Port states (derived synchronously from edges + nodes, no setState loop) ──
   const portStates = useMemo(() => {
@@ -363,9 +398,11 @@ export function SandboxPage() {
   // ── Node dragging ──
   const handleNodeDragStart = useCallback((nodeId: string, e: React.MouseEvent) => {
     draggingNodeRef.current = nodeId;
-    const node = nodes.find((n) => n.id === nodeId)!;
-    dragStartRef.current = { mx: e.clientX, my: e.clientY, nx: node.x, ny: node.y };
-  }, [nodes]);
+    const node = nodesRef.current.find((n) => n.id === nodeId);
+    if (node) {
+      dragStartRef.current = { mx: e.clientX, my: e.clientY, nx: node.x, ny: node.y };
+    }
+  }, []);
 
   // ── Port dragging (edge creation) ──
   const handlePortMouseDown = useCallback(
@@ -410,17 +447,19 @@ export function SandboxPage() {
 
       // Start panning
       panningRef.current = true;
-      panStartRef.current = { x: e.clientX, y: e.clientY, ox: panOffset.x, oy: panOffset.y };
+      const currentPan = panOffsetRef.current;
+      panStartRef.current = { x: e.clientX, y: e.clientY, ox: currentPan.x, oy: currentPan.y };
     },
-    [panOffset, contextMenu]
+    [contextMenu]
   );
 
   const handleCanvasMouseMove = useCallback(
     (e: React.MouseEvent) => {
       // Node dragging
       if (draggingNodeRef.current) {
-        const dx = (e.clientX - dragStartRef.current.mx) / zoom;
-        const dy = (e.clientY - dragStartRef.current.my) / zoom;
+        const currentZoom = zoomRef.current;
+        const dx = (e.clientX - dragStartRef.current.mx) / currentZoom;
+        const dy = (e.clientY - dragStartRef.current.my) / currentZoom;
         setNodes((prev) =>
           prev.map((n) =>
             n.id === draggingNodeRef.current
@@ -433,8 +472,11 @@ export function SandboxPage() {
 
       // Edge drawing
       if (drawingEdge) {
-        const canvasPos = screenToCanvas(e.clientX, e.clientY);
-        setDrawingEdge((prev) => prev ? { ...prev, mouseX: canvasPos.x, mouseY: canvasPos.y } : null);
+        const currentZoom = zoomRef.current;
+        const currentPan = panOffsetRef.current;
+        const canvasX = (e.clientX - currentPan.x) / currentZoom;
+        const canvasY = (e.clientY - currentPan.y) / currentZoom;
+        setDrawingEdge((prev) => prev ? { ...prev, mouseX: canvasX, mouseY: canvasY } : null);
         return;
       }
 
@@ -445,7 +487,7 @@ export function SandboxPage() {
         setPanOffset({ x: panStartRef.current.ox + dx, y: panStartRef.current.oy + dy });
       }
     },
-    [zoom, drawingEdge, screenToCanvas]
+    [drawingEdge]
   );
 
   const handleCanvasMouseUp = useCallback(() => {
@@ -453,28 +495,6 @@ export function SandboxPage() {
     panningRef.current = false;
     if (drawingEdge) setDrawingEdge(null);
   }, [drawingEdge]);
-
-  // ── Zoom ──
-  const handleWheel = useCallback(
-    (e: React.WheelEvent) => {
-      e.preventDefault();
-      const delta = e.deltaY > 0 ? 0.92 : 1.08;
-      const newZoom = Math.min(2, Math.max(0.15, zoom * delta));
-
-      // Zoom toward cursor
-      const rect = canvasRef.current?.getBoundingClientRect();
-      if (rect) {
-        const cx = e.clientX - rect.left;
-        const cy = e.clientY - rect.top;
-        setPanOffset({
-          x: cx - ((cx - panOffset.x) * newZoom) / zoom,
-          y: cy - ((cy - panOffset.y) * newZoom) / zoom,
-        });
-      }
-      setZoom(newZoom);
-    },
-    [zoom, panOffset]
-  );
 
   // ── Context menu ──
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
@@ -485,10 +505,15 @@ export function SandboxPage() {
   const handleContextAddNode = useCallback(
     (category: string, subType?: string) => {
       if (!contextMenu) return;
-      const pos = screenToCanvas(contextMenu.x, contextMenu.y);
+      const currentZoom = zoomRef.current;
+      const currentPan = panOffsetRef.current;
+      const pos = {
+        x: (contextMenu.x - currentPan.x) / currentZoom,
+        y: (contextMenu.y - currentPan.y) / currentZoom,
+      };
       addNode(category, subType, pos);
     },
-    [contextMenu, screenToCanvas, addNode]
+    [contextMenu, addNode]
   );
 
   // ── Export ──
@@ -547,8 +572,10 @@ export function SandboxPage() {
       const src = getPortPosition(srcNode, edge.sourcePortId, srcPorts, hasSrcComp);
       const tgt = getPortPosition(tgtNode, edge.targetPortId, tgtPorts, hasTgtComp);
 
-      const dx = Math.abs(tgt.x - src.x) * 0.5;
-      const path = `M ${src.x} ${src.y} C ${src.x + dx} ${src.y}, ${tgt.x - dx} ${tgt.y}, ${tgt.x} ${tgt.y}`;
+      const dist = Math.abs(tgt.x - src.x) * 0.5;
+      const srcDx = src.side === "right" ? dist : -dist;
+      const tgtDx = tgt.side === "left" ? -dist : dist;
+      const path = `M ${src.x} ${src.y} C ${src.x + srcDx} ${src.y}, ${tgt.x + tgtDx} ${tgt.y}, ${tgt.x} ${tgt.y}`;
 
       let stroke = "#4b5563";
       let strokeDash = "";
@@ -584,8 +611,9 @@ export function SandboxPage() {
     const src = getPortPosition(srcNode, drawingEdge.sourcePortId, srcPorts, hasSrcComp);
     const tgt = { x: drawingEdge.mouseX, y: drawingEdge.mouseY };
 
-    const dx = Math.abs(tgt.x - src.x) * 0.5;
-    const path = `M ${src.x} ${src.y} C ${src.x + dx} ${src.y}, ${tgt.x - dx} ${tgt.y}, ${tgt.x} ${tgt.y}`;
+    const dist = Math.abs(tgt.x - src.x) * 0.5;
+    const srcDx = src.side === "right" ? dist : -dist;
+    const path = `M ${src.x} ${src.y} C ${src.x + srcDx} ${src.y}, ${tgt.x - srcDx} ${tgt.y}, ${tgt.x} ${tgt.y}`;
 
     return (
       <path d={path} fill="none" stroke="#008080" strokeWidth={2} strokeDasharray="4 4" opacity={0.8} />
@@ -600,7 +628,6 @@ export function SandboxPage() {
       onMouseMove={handleCanvasMouseMove}
       onMouseUp={handleCanvasMouseUp}
       onMouseLeave={handleCanvasMouseUp}
-      onWheel={handleWheel}
       onContextMenu={handleContextMenu}
     >
       {/* Grid background */}
