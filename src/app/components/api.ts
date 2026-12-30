@@ -91,29 +91,8 @@ export async function deleteBuild(id: string) {
 
 // ── Product Images (Supabase Storage) ──
 
-export async function uploadProductImage(category: string, file: File) {
-  const formData = new FormData();
-  formData.append("file", file);
-  const res = await fetch(`${API}/product-images/${category}`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${publicAnonKey}` },
-    body: formData,
-  });
-  return res.json();
-}
-
-export async function getProductImageUrl(category: string) {
-  const res = await fetch(`${API}/product-images/${category}`, { method: "GET", headers });
-  return res.json();
-}
-
 export async function getAllProductImages(): Promise<Record<string, string>> {
   const res = await fetch(`${API}/product-images`, { method: "GET", headers });
   const json = await res.json();
   return json.status === "ok" ? json.data : {};
-}
-
-export async function deleteProductImage(category: string) {
-  const res = await fetch(`${API}/product-images/${category}`, { method: "DELETE", headers });
-  return res.json();
 }

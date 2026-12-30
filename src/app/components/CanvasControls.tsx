@@ -1,7 +1,7 @@
 import { memo } from "react";
 import {
   Maximize2, Keyboard, Undo2, Redo2, Save, FolderOpen,
-  Trash2, X as XIcon, Plus, LayoutGrid, ImageIcon,
+  Trash2, X as XIcon, Plus, LayoutGrid,
 } from "lucide-react";
 
 interface SavedBuild {
@@ -34,7 +34,6 @@ interface CanvasControlsProps {
   onDeleteBuild: (buildId: string) => void;
   onCloseSaveLoad: () => void;
   onAddComponent: (e: React.MouseEvent) => void;
-  onOpenImageManager?: () => void;
 }
 
 export const CanvasControls = memo(function CanvasControls({
@@ -60,7 +59,6 @@ export const CanvasControls = memo(function CanvasControls({
   onDeleteBuild,
   onCloseSaveLoad,
   onAddComponent,
-  onOpenImageManager,
 }: CanvasControlsProps) {
   return (
     <>
@@ -163,22 +161,6 @@ export const CanvasControls = memo(function CanvasControls({
           <Plus className="w-3.5 h-3.5" />
           <span>Add Component</span>
         </button>
-
-        {/* Divider — desktop only */}
-        <div className="hidden md:block w-px h-4" style={{ background: "var(--nx-border)" }} />
-
-        {/* + Add Image */}
-        {onOpenImageManager && (
-          <button
-            onClick={onOpenImageManager}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-semibold transition-colors hover:brightness-110"
-            style={{ background: "rgba(0,128,128,0.2)", color: "#5eead4" }}
-            title="Add Image"
-          >
-            <ImageIcon className="w-3.5 h-3.5" />
-            <span>Add Image</span>
-          </button>
-        )}
       </div>
 
       {/* Shortcuts popup */}
