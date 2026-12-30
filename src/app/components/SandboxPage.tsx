@@ -5,7 +5,7 @@ import { AddPCPopup } from "./AddPCPopup";
 import { CanvasContextMenu } from "./CanvasContextMenu";
 import { useStore, getComponentById, type CalculationResult } from "./store";
 import { calculateBuild } from "./api";
-import { Maximize2, Keyboard } from "lucide-react";
+import { Maximize2, Keyboard, GripHorizontal, Wifi, ChevronDown } from "lucide-react";
 
 // ── Edge type ──
 interface EdgeState {
@@ -48,6 +48,8 @@ function findConnectedGroup(startNodeId: string, edges: EdgeState[]): Set<string
     if (visited.has(curr)) continue;
     visited.add(curr);
     for (const edge of edges) {
+      // Skip group-network edges — router nodes should NOT be pulled into groups
+      if (edge.sourcePortId === "group-network" || edge.targetPortId === "group-network") continue;
       if (edge.sourceNodeId === curr && !visited.has(edge.targetNodeId)) {
         queue.push(edge.targetNodeId);
       }
@@ -63,7 +65,9 @@ function findConnectedGroup(startNodeId: string, edges: EdgeState[]): Set<string
 function findAllGroups(nodes: PCNodeState[], edges: EdgeState[]): string[][] {
   const visited = new Set<string>();
   const groups: string[][] = [];
-  for (const node of nodes) {
+  // Exclude router nodes from ever forming part of a build group
+  const buildNodes = nodes.filter((n) => n.category !== "router");
+  for (const node of buildNodes) {
     if (visited.has(node.id)) continue;
     const group = findConnectedGroup(node.id, edges);
     group.forEach((id) => visited.add(id));
@@ -105,6 +109,9 @@ export function SandboxPage() {
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [calcResult, setCalcResult] = useState<CalculationResult | null>(null);
   const [showShortcuts, setShowShortcuts] = useState(false);
+
+  // Group metadata: name + category per group (keyed by anchor node ID)
+  const [groupMeta, setGroupMeta] = useState<Record<string, { name: string; category: string }>>({});
 
   // Drag state
   const draggingNodeRef = useRef<string | null>(null);
@@ -260,15 +267,48 @@ export function SandboxPage() {
   // ── Connected groups (for rendering group backgrounds) ──
   const connectedGroups = useMemo(() => findAllGroups(nodes, edges), [nodes, edges]);
 
+  // ── Group anchor: find the stable "primary" node for each group (prefer motherboard, else smallest id) ──
+  const groupAnchors = useMemo(() => {
+    return connectedGroups.map((group) => {
+      const mobo = group.find((id) => nodes.find((n) => n.id === id && n.category === "motherboard"));
+      return mobo || group[0];
+    });
+  }, [connectedGroups, nodes]);
+
+  // ── Group bounding boxes (shared by rendering + edges) ──
+  const groupBounds = useMemo(() => {
+    const PAD = 30;
+    const HEADER_H = 32;
+    return connectedGroups.map((group) => {
+      const groupNodes = group.map((id) => nodes.find((n) => n.id === id)).filter(Boolean) as PCNodeState[];
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      groupNodes.forEach((n) => {
+        const hasComp = !!n.selectedComponentId;
+        const nodeHeight = hasComp ? NODE_HEADER_HEIGHT + 200 : NODE_HEADER_HEIGHT + 100;
+        minX = Math.min(minX, n.x);
+        minY = Math.min(minY, n.y);
+        maxX = Math.max(maxX, n.x + NODE_WIDTH);
+        maxY = Math.max(maxY, n.y + nodeHeight);
+      });
+      return {
+        left: minX - PAD,
+        top: minY - PAD - HEADER_H,
+        width: maxX - minX + PAD * 2,
+        height: maxY - minY + PAD * 2 + HEADER_H,
+        // Network port position (right side, vertically centered in the body area)
+        netPortX: maxX + PAD,
+        netPortY: minY + (maxY - minY) / 2,
+      };
+    });
+  }, [connectedGroups, nodes]);
+
   // ── Network info (for Dashboard) ──
   const networkInfo = useMemo((): NetworkInfo | null => {
-    // Find router nodes with selected components
     const routerNodes = nodes.filter(
       (n) => n.category === "router" && nodeComponentMapRef.current[n.id]
     );
     if (routerNodes.length === 0) return null;
 
-    // Find the best router
     let bestSpeed = 0;
     let bestName: string | null = null;
     routerNodes.forEach((rn) => {
@@ -282,21 +322,15 @@ export function SandboxPage() {
       }
     });
 
-    // Count connected builds (case nodes connected to router via case-network -> router-devN)
+    // Count connected builds via group-network edges
     let connectedBuilds = 0;
     edges.forEach((edge) => {
-      const srcNode = nodes.find((n) => n.id === edge.sourceNodeId);
-      const tgtNode = nodes.find((n) => n.id === edge.targetNodeId);
-      if (
-        (srcNode?.category === "case" && tgtNode?.category === "router") ||
-        (srcNode?.category === "router" && tgtNode?.category === "case")
-      ) {
+      if (edge.targetPortId === "group-network" || edge.sourcePortId === "group-network") {
         connectedBuilds++;
       }
     });
 
     if (bestSpeed === 0) return null;
-
     return {
       maxSpeedMbps: bestSpeed,
       connectedBuilds: Math.max(connectedBuilds, 1),
@@ -643,6 +677,25 @@ export function SandboxPage() {
 
   const handleCanvasMouseMove = useCallback(
     (e: React.MouseEvent) => {
+      // Group header dragging (moves all nodes in the group)
+      if (draggingGroupRef.current) {
+        const currentZoom = zoomRef.current;
+        const dx = (e.clientX - dragStartRef.current.mx) / currentZoom;
+        const dy = (e.clientY - dragStartRef.current.my) / currentZoom;
+        const groupNodes = draggingGroupRef.current.nodes;
+
+        setNodes((prev) =>
+          prev.map((n) => {
+            const gn = groupNodes.find((g) => g.id === n.id);
+            if (gn) {
+              return { ...n, x: gn.startX + dx, y: gn.startY + dy };
+            }
+            return n;
+          })
+        );
+        return;
+      }
+
       // Individual node dragging
       if (draggingNodeRef.current) {
         const currentZoom = zoomRef.current;
@@ -794,46 +847,171 @@ export function SandboxPage() {
     URL.revokeObjectURL(url);
   }, [calcResult]);
 
+  // ── Group header drag start ──
+  const handleGroupDragStart = useCallback((groupNodeIds: string[], e: React.MouseEvent) => {
+    e.stopPropagation();
+    const currentNodes = nodesRef.current;
+    const groupNodes = currentNodes
+      .filter((n) => groupNodeIds.includes(n.id))
+      .map((n) => ({ id: n.id, startX: n.x, startY: n.y }));
+    draggingGroupRef.current = { nodes: groupNodes };
+    draggingNodeRef.current = null;
+    dragStartRef.current = { mx: e.clientX, my: e.clientY, nx: 0, ny: 0 };
+  }, []);
+
+  // ── Group network port mouseUp (for edge creation from router → group) ──
+  const handleGroupNetworkPortMouseUp = useCallback(
+    (anchorNodeId: string) => {
+      if (drawingEdge && !drawingEdge.sourcePortId.startsWith("group-")) {
+        const newEdge: EdgeState = {
+          id: `e-${drawingEdge.sourceNodeId}-${anchorNodeId}-net-${Date.now()}`,
+          sourceNodeId: drawingEdge.sourceNodeId,
+          sourcePortId: drawingEdge.sourcePortId,
+          targetNodeId: anchorNodeId,
+          targetPortId: "group-network",
+          compatible: null,
+        };
+        setEdges((prev) => [...prev, newEdge]);
+      }
+      setDrawingEdge(null);
+    },
+    [drawingEdge]
+  );
+
+  // ── Group network port mouseDown (for edge creation from group → router) ──
+  const handleGroupNetworkPortMouseDown = useCallback(
+    (anchorNodeId: string, portX: number, portY: number, e: React.MouseEvent) => {
+      e.stopPropagation();
+      setDrawingEdge({
+        sourceNodeId: anchorNodeId,
+        sourcePortId: "group-network",
+        sourceSide: "right",
+        mouseX: portX,
+        mouseY: portY,
+      });
+    },
+    []
+  );
+
   // ── Render group backgrounds ──
   function renderGroupBackgrounds() {
+    const CATEGORY_OPTIONS = ["Gaming", "Workstation", "Daily Use"];
+
     return connectedGroups.map((group, gi) => {
       const groupNodes = group.map((id) => nodes.find((n) => n.id === id)).filter(Boolean) as PCNodeState[];
       if (groupNodes.length < 2) return null;
 
-      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-      groupNodes.forEach((n) => {
-        const hasComp = !!n.selectedComponentId;
-        const nodeHeight = hasComp ? NODE_HEADER_HEIGHT + 200 : NODE_HEADER_HEIGHT + 100;
-        minX = Math.min(minX, n.x);
-        minY = Math.min(minY, n.y);
-        maxX = Math.max(maxX, n.x + NODE_WIDTH);
-        maxY = Math.max(maxY, n.y + nodeHeight);
-      });
-
-      const pad = 30;
+      const bounds = groupBounds[gi];
+      if (!bounds) return null;
+      const anchor = groupAnchors[gi];
+      const meta = groupMeta[anchor] || { name: `Build ${gi + 1}`, category: "" };
       const colorIdx = gi % GROUP_COLORS.length;
+      const borderColor = GROUP_BORDER_COLORS[colorIdx];
+      const accentColor = borderColor.replace("0.2", "0.7");
+
+      // Check if this group's network port has an edge connected
+      const hasNetworkEdge = edges.some(
+        (e) =>
+          (e.targetNodeId === anchor && e.targetPortId === "group-network") ||
+          (e.sourceNodeId === anchor && e.sourcePortId === "group-network")
+      );
+
       return (
         <div
-          key={`group-${gi}`}
-          className="absolute rounded-xl pointer-events-none"
+          key={`group-${anchor}`}
+          className="absolute rounded-xl"
           style={{
-            left: minX - pad,
-            top: minY - pad,
-            width: maxX - minX + pad * 2,
-            height: maxY - minY + pad * 2,
+            left: bounds.left,
+            top: bounds.top,
+            width: bounds.width,
+            height: bounds.height,
             background: GROUP_COLORS[colorIdx],
-            border: `1px solid ${GROUP_BORDER_COLORS[colorIdx]}`,
+            border: `1px solid ${borderColor}`,
             zIndex: 1,
+            pointerEvents: "none",
           }}
         >
+          {/* Interactive header bar */}
           <div
-            className="absolute -top-4 left-3 text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded"
+            className="flex items-center gap-1.5 px-2 h-[30px] rounded-t-xl select-none"
             style={{
-              color: GROUP_BORDER_COLORS[colorIdx].replace("0.2", "0.7"),
-              background: GROUP_COLORS[colorIdx],
+              background: borderColor.replace("0.2", "0.1"),
+              borderBottom: `1px solid ${borderColor}`,
+              pointerEvents: "auto",
+              cursor: "grab",
+            }}
+            onMouseDown={(e) => handleGroupDragStart(group, e)}
+          >
+            {/* Drag grip */}
+            <GripHorizontal className="w-3 h-3 shrink-0" style={{ color: accentColor }} />
+
+            {/* Editable name */}
+            <input
+              className="bg-transparent border-none outline-none text-[10px] font-semibold min-w-[60px] flex-1 truncate"
+              style={{ color: accentColor }}
+              value={meta.name}
+              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              onChange={(e) => {
+                const val = e.target.value;
+                setGroupMeta((prev) => ({
+                  ...prev,
+                  [anchor]: { ...meta, name: val },
+                }));
+              }}
+              placeholder="Build name..."
+            />
+
+            {/* Category separator */}
+            <span className="text-[9px]" style={{ color: borderColor.replace("0.2", "0.4") }}>|</span>
+
+            {/* Category dropdown */}
+            <select
+              className="bg-transparent text-[9px] border-none outline-none cursor-pointer appearance-none pr-3"
+              style={{ color: accentColor, opacity: meta.category ? 1 : 0.5 }}
+              value={meta.category}
+              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              onChange={(e) => {
+                const val = e.target.value;
+                setGroupMeta((prev) => ({
+                  ...prev,
+                  [anchor]: { ...meta, category: val },
+                }));
+              }}
+            >
+              <option value="">Category</option>
+              {CATEGORY_OPTIONS.map((cat) => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Network port (right edge, vertically centered in body area) */}
+          <div
+            className="absolute"
+            style={{
+              right: -7,
+              top: bounds.height / 2,
+              pointerEvents: "auto",
+              zIndex: 5,
             }}
           >
-            Build {gi + 1}
+            <div
+              className="w-3.5 h-3.5 rounded-full cursor-crosshair border-2 transition-all flex items-center justify-center"
+              style={{
+                borderColor: hasNetworkEdge ? "#22c55e" : "#3b82f6",
+                background: hasNetworkEdge ? "#22c55e" : "#1a1a2e",
+                boxShadow: hasNetworkEdge ? "0 0 6px #22c55e88" : "none",
+              }}
+              onMouseDown={(e) => handleGroupNetworkPortMouseDown(anchor, bounds.netPortX, bounds.netPortY, e)}
+              onMouseUp={(e) => { e.stopPropagation(); handleGroupNetworkPortMouseUp(anchor); }}
+            >
+              <Wifi className="w-2 h-2" style={{ color: hasNetworkEdge ? "#fff" : "#3b82f6" }} />
+            </div>
+            <span className="absolute left-5 top-0.5 text-[8px] text-gray-500 whitespace-nowrap pointer-events-none">
+              Network
+            </span>
           </div>
         </div>
       );
@@ -843,6 +1021,49 @@ export function SandboxPage() {
   // ── Render edges as SVG ──
   function renderEdges() {
     return edges.map((edge) => {
+      // Handle group-network edges specially
+      if (edge.targetPortId === "group-network" || edge.sourcePortId === "group-network") {
+        const isSource = edge.sourcePortId === "group-network";
+        const groupAnchorId = isSource ? edge.sourceNodeId : edge.targetNodeId;
+        const otherNodeId = isSource ? edge.targetNodeId : edge.sourceNodeId;
+        const otherPortId = isSource ? edge.targetPortId : edge.sourcePortId;
+
+        const otherNode = nodes.find((n) => n.id === otherNodeId);
+        if (!otherNode) return null;
+
+        // Find the group index for the anchor
+        const gIdx = groupAnchors.findIndex((a) => a === groupAnchorId);
+        if (gIdx === -1 || !groupBounds[gIdx]) return null;
+        const gb = groupBounds[gIdx];
+
+        const otherPorts = getNodePorts(otherNode.category, otherNode.subType);
+        const hasOtherComp = !!otherNode.selectedComponentId;
+        const other = getPortPosition(otherNode, otherPortId, otherPorts, hasOtherComp);
+
+        const gpx = gb.netPortX;
+        const gpy = gb.netPortY;
+
+        const dist = Math.abs(other.x - gpx) * 0.5;
+        const gpDx = dist; // group port is always on right
+        const otherDx = other.side === "left" ? -dist : dist;
+
+        const path = isSource
+          ? `M ${gpx} ${gpy} C ${gpx + gpDx} ${gpy}, ${other.x + otherDx} ${other.y}, ${other.x} ${other.y}`
+          : `M ${other.x} ${other.y} C ${other.x + (other.side === "right" ? dist : -dist)} ${other.y}, ${gpx + gpDx} ${gpy}, ${gpx} ${gpy}`;
+
+        return (
+          <path
+            key={edge.id}
+            d={path}
+            fill="none"
+            stroke="#3b82f6"
+            strokeWidth={2}
+            strokeDasharray="4 2"
+            opacity={0.6}
+          />
+        );
+      }
+
       const srcNode = nodes.find((n) => n.id === edge.sourceNodeId);
       const tgtNode = nodes.find((n) => n.id === edge.targetNodeId);
       if (!srcNode || !tgtNode) return null;
@@ -886,6 +1107,19 @@ export function SandboxPage() {
   // ── Render drawing edge ──
   function renderDrawingEdge() {
     if (!drawingEdge) return null;
+
+    // If dragging from a group network port
+    if (drawingEdge.sourcePortId === "group-network") {
+      const gIdx = groupAnchors.findIndex((a) => a === drawingEdge.sourceNodeId);
+      if (gIdx === -1 || !groupBounds[gIdx]) return null;
+      const gb = groupBounds[gIdx];
+      const src = { x: gb.netPortX, y: gb.netPortY };
+      const tgt = { x: drawingEdge.mouseX, y: drawingEdge.mouseY };
+      const dist = Math.abs(tgt.x - src.x) * 0.5;
+      const path = `M ${src.x} ${src.y} C ${src.x + dist} ${src.y}, ${tgt.x - dist} ${tgt.y}, ${tgt.x} ${tgt.y}`;
+      return <path d={path} fill="none" stroke="#3b82f6" strokeWidth={2} strokeDasharray="4 4" opacity={0.8} />;
+    }
+
     const srcNode = nodes.find((n) => n.id === drawingEdge.sourceNodeId);
     if (!srcNode) return null;
 

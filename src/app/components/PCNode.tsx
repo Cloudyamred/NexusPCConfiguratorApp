@@ -120,7 +120,6 @@ export function getNodePorts(category: string, subType?: string): PortDef[] {
         { id: "case-mobo", label: "Mobo", type: "mandatory", side: "left" },
         { id: "case-fan-port", label: "Fan", type: "accessory", side: "right" },
         { id: "case-rgb-port", label: "RGB", type: "accessory", side: "right" },
-        { id: "case-network", label: "Network", type: "accessory", side: "right" },
       );
       break;
     case "cpu_cooler":
