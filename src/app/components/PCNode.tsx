@@ -1,9 +1,10 @@
 import { memo, useState, useCallback, useEffect, useMemo, useRef } from "react";
-import { motion, animate } from "motion/react";
+import { motion, animate, AnimatePresence } from "motion/react";
 import {
   Cpu, Server, Monitor, Layers, HardDrive, Zap, Box, Fan,
-  Keyboard, Mouse, Palette, ChevronDown, X, Wifi, Trash2,
+  Keyboard, Mouse, Palette, ChevronDown, X, Wifi, Trash2, Maximize2,
 } from "lucide-react";
+import { createPortal } from "react-dom";
 import { getComponentsByCategory, getComponentById, type ComponentData } from "./store";
 
 // ── Human-readable spec labels ──
@@ -401,6 +402,7 @@ export const PCNode = memo(function PCNode({
   const [selectedComp, setSelectedComp] = useState<ComponentData | null>(null);
   const [filterBypassed, setFilterBypassed] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const nodeRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -599,23 +601,29 @@ export const PCNode = memo(function PCNode({
           style={{ boxShadow: "inset 0 2px 6px rgba(0,0,0,0.2)" }}
         >
           {/* Category product image */}
-          {categoryImages[category] && (
+          {selectedComp && categoryImages[category] && (
             <div
-              className="mb-2 rounded-lg overflow-hidden"
+              className="mb-2 rounded-lg overflow-hidden relative group/img cursor-pointer"
               style={{
-                background: "rgba(0,0,0,0.3)",
-                border: "1px solid rgba(255,255,255,0.06)",
+                background: "rgba(0,0,0,0.35)",
+                border: "1px solid rgba(255,255,255,0.08)",
               }}
+              onClick={(e) => { e.stopPropagation(); setLightboxOpen(true); }}
             >
-              <img
-                src={categoryImages[category]}
-                alt={categoryLabels[category] || category}
-                className="w-full h-[72px] object-cover"
-                style={{ opacity: 0.85, mixBlendMode: "luminosity" }}
-                loading="lazy"
-                draggable={false}
-                onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
-              />
+              <div className="relative w-full" style={{ paddingBottom: "100%" }}>
+                <img
+                  src={categoryImages[category]}
+                  alt={selectedComp.name}
+                  className="absolute inset-0 w-full h-full object-cover transition-transform duration-200 group-hover/img:scale-105"
+                  loading="lazy"
+                  draggable={false}
+                  onError={(e) => { (e.target as HTMLImageElement).parentElement!.parentElement!.style.display = "none"; }}
+                />
+              </div>
+              {/* Expand hint overlay */}
+              <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-opacity bg-black/30">
+                <Maximize2 className="w-5 h-5 text-white drop-shadow-lg" />
+              </div>
             </div>
           )}
 
@@ -758,7 +766,8 @@ export const PCNode = memo(function PCNode({
 
       {/* Left ports */}
       {leftPorts.map((port, i) => {
-        const imgOffset = categoryImages[category] ? 88 : 0;
+        const hasImg = !!(selectedComp && categoryImages[category]);
+        const imgOffset = hasImg ? 222 : 0;
         const totalHeight = (selectedComp ? 180 : 80) + imgOffset;
         const spacing = totalHeight / (leftPorts.length + 1);
         const top = NODE_HEADER_HEIGHT + spacing * (i + 1);
@@ -833,7 +842,8 @@ export const PCNode = memo(function PCNode({
 
       {/* Right ports */}
       {rightPorts.map((port, i) => {
-        const imgOffset = categoryImages[category] ? 88 : 0;
+        const hasImg = !!(selectedComp && categoryImages[category]);
+        const imgOffset = hasImg ? 222 : 0;
         const totalHeight = (selectedComp ? 180 : 80) + imgOffset;
         const spacing = totalHeight / (rightPorts.length + 1);
         const top = NODE_HEADER_HEIGHT + spacing * (i + 1);
@@ -910,6 +920,67 @@ export const PCNode = memo(function PCNode({
           50% { box-shadow: 0 0 14px #22c55ebb; }
         }
       `}</style>
+
+      {/* Lightbox — full-size image portal */}
+      {lightboxOpen && selectedComp && categoryImages[category] && createPortal(
+        <AnimatePresence>
+          <motion.div
+            key="lightbox-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 flex items-center justify-center cursor-pointer"
+            style={{ zIndex: 99999, background: "rgba(0,0,0,0.85)", backdropFilter: "blur(8px)" }}
+            onClick={() => setLightboxOpen(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.7, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.7, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 300, damping: 25 }}
+              className="relative max-w-[80vmin] max-h-[80vmin] rounded-2xl overflow-hidden"
+              style={{
+                border: "1px solid rgba(255,255,255,0.1)",
+                boxShadow: "0 24px 80px rgba(0,0,0,0.6), 0 0 40px rgba(0,195,232,0.15)",
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <img
+                src={categoryImages[category]}
+                alt={selectedComp.name}
+                className="w-full h-full object-cover"
+                draggable={false}
+              />
+              {/* Component name overlay */}
+              <div
+                className="absolute bottom-0 left-0 right-0 px-4 py-3"
+                style={{
+                  background: "linear-gradient(transparent, rgba(0,0,0,0.8))",
+                }}
+              >
+                <div className="text-white text-sm font-semibold">{selectedComp.name}</div>
+                <div className="text-xs" style={{ color: "var(--nx-text-faint)" }}>
+                  {selectedComp.brand} &middot; ${selectedComp.price_usd}
+                </div>
+              </div>
+              {/* Close button */}
+              <button
+                className="absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center transition-colors"
+                style={{ background: "rgba(0,0,0,0.5)", border: "1px solid rgba(255,255,255,0.15)" }}
+                onClick={() => setLightboxOpen(false)}
+              >
+                <X className="w-4 h-4 text-white" />
+              </button>
+            </motion.div>
+            {/* Hint text */}
+            <div className="absolute bottom-6 text-xs" style={{ color: "rgba(255,255,255,0.4)" }}>
+              Click anywhere to close
+            </div>
+          </motion.div>
+        </AnimatePresence>,
+        document.body
+      )}
     </motion.div>
   );
 });
