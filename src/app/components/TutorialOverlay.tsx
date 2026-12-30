@@ -7,7 +7,7 @@ export interface TutorialStep {
   target: string; // data-tutorial attribute value
   title: string;
   description: string;
-  position?: "top" | "bottom" | "left" | "right"; // preferred, auto-adjusted
+  position?: "top" | "bottom" | "left" | "right";
 }
 
 export const TUTORIAL_STEPS: TutorialStep[] = [
@@ -15,48 +15,49 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     target: "add-pc-button",
     title: "1. Choose Your PC",
     description:
-      "Start by selecting a motherboard form factor. This is the foundation of your build \u2014 everything connects through it.",
+      "Tap \u201cAdd PC\u201d below to pick a motherboard form factor \u2014 this is the backbone of every build. Each form factor determines size, expansion slots, and compatible components.",
     position: "top",
   },
   {
     target: "node-dropdown",
     title: "2. Pick Your Components",
     description:
-      "Use the dropdown on each node to browse and select compatible parts. Filters automatically narrow choices based on what\u2019s connected.",
+      "Once a motherboard is on the canvas, use its dropdown to browse and slot in compatible parts. The filter badge keeps choices relevant to what\u2019s already connected.",
     position: "right",
   },
   {
     target: "node-port",
     title: "3. Wire It Together",
     description:
-      "Drag from one port to another to create connections. Fill every mandatory port (red) to complete your build. Blue ports are optional accessories.",
+      "Drag from one port to another to form connections. Red ports are mandatory \u2014 fill them all for a complete build. Blue ports are optional accessories like extra storage or peripherals.",
     position: "right",
   },
   {
     target: "add-pc-button",
     title: "4. Expand Your Network",
     description:
-      "Add a Router/WiFi node from the context menu (right-click canvas) and connect multiple builds to simulate a shared network.",
+      "Right-click the canvas to add a Router/WiFi node, then connect it to your build\u2019s network port. Link multiple builds to simulate a shared home or office network.",
     position: "top",
   },
   {
     target: "dashboard-panel",
     title: "5. Analyze Your Build",
     description:
-      "The Dashboard shows performance scores, power draw, and pricing for each build. Internet speed is calculated based on your router and how many builds share the connection.",
+      "The Dashboard breaks down each build\u2019s performance score, total power draw, and estimated cost. The Internet section shows per-build bandwidth based on your router and connected PCs.",
     position: "left",
   },
   {
     target: "export-button",
     title: "6. Export Your Build",
     description:
-      "When you\u2019re satisfied, hit Export to generate a detailed summary of your entire setup \u2014 specs, scores, and pricing included.",
+      "Happy with the setup? Hit Export to generate a full summary \u2014 component list, performance scores, power consumption, and total price \u2014 all in one clean file.",
     position: "left",
   },
 ];
 
 interface TutorialOverlayProps {
   onComplete: () => void;
+  onStepEnter?: (stepIndex: number) => void;
 }
 
 function getTargetRect(target: string): DOMRect | null {
@@ -70,12 +71,11 @@ function computeCardPosition(
   preferred: "top" | "bottom" | "left" | "right",
   cardWidth: number,
   cardHeight: number
-): { top: number; left: number; actualPos: "top" | "bottom" | "left" | "right" } {
+): { top: number; left: number } {
   const gap = 16;
   const vw = window.innerWidth;
   const vh = window.innerHeight;
 
-  // Try preferred first, then fallback order
   const order: Array<"top" | "bottom" | "left" | "right"> = [preferred];
   if (preferred === "top") order.push("bottom", "left", "right");
   else if (preferred === "bottom") order.push("top", "left", "right");
@@ -100,30 +100,31 @@ function computeCardPosition(
       left = rect.right + gap;
     }
 
-    // Clamp
     left = Math.max(12, Math.min(left, vw - cardWidth - 12));
     top = Math.max(12, Math.min(top, vh - cardHeight - 12));
 
-    // Check if it fits reasonably
     if (top >= 0 && left >= 0 && top + cardHeight <= vh + 50 && left + cardWidth <= vw + 50) {
-      return { top, left, actualPos: pos };
+      return { top, left };
     }
   }
 
-  // Final fallback: center of screen
   return {
     top: vh / 2 - cardHeight / 2,
     left: vw / 2 - cardWidth / 2,
-    actualPos: preferred,
   };
 }
 
-export function TutorialOverlay({ onComplete }: TutorialOverlayProps) {
+export function TutorialOverlay({ onComplete, onStepEnter }: TutorialOverlayProps) {
   const [step, setStep] = useState(0);
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
   const [cardPos, setCardPos] = useState<{ top: number; left: number } | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const currentStep = TUTORIAL_STEPS[step];
+
+  // Fire onStepEnter when step changes (including initial mount)
+  useEffect(() => {
+    onStepEnter?.(step);
+  }, [step, onStepEnter]);
 
   // Update target rect on step change & on scroll/resize
   const updateRect = useCallback(() => {
@@ -132,7 +133,7 @@ export function TutorialOverlay({ onComplete }: TutorialOverlayProps) {
 
     if (rect) {
       const cw = Math.min(320, window.innerWidth - 32);
-      const ch = 180;
+      const ch = 200;
       const { top, left } = computeCardPosition(
         rect,
         currentStep.position || "bottom",
@@ -141,48 +142,51 @@ export function TutorialOverlay({ onComplete }: TutorialOverlayProps) {
       );
       setCardPos({ top, left });
     } else {
-      // Fallback: center
       setCardPos({
-        top: window.innerHeight / 2 - 90,
+        top: window.innerHeight / 2 - 100,
         left: window.innerWidth / 2 - 160,
       });
     }
   }, [currentStep]);
 
   useEffect(() => {
-    updateRect();
+    // Small delay to let behavioral actions (like opening dashboard) render first
+    const t = setTimeout(updateRect, 150);
     const handleResize = () => updateRect();
     window.addEventListener("resize", handleResize);
     window.addEventListener("scroll", handleResize, true);
-
-    // Poll in case element mounts late
-    const interval = setInterval(updateRect, 500);
+    const interval = setInterval(updateRect, 600);
     return () => {
+      clearTimeout(t);
       window.removeEventListener("resize", handleResize);
       window.removeEventListener("scroll", handleResize, true);
       clearInterval(interval);
     };
   }, [updateRect]);
 
+  const goToStep = useCallback((nextStep: number) => {
+    setStep(nextStep);
+  }, []);
+
   const handleNext = useCallback(() => {
     if (step < TUTORIAL_STEPS.length - 1) {
-      setStep((s) => s + 1);
+      goToStep(step + 1);
     } else {
       localStorage.setItem(TUTORIAL_STORAGE_KEY, "true");
       onComplete();
     }
-  }, [step, onComplete]);
+  }, [step, onComplete, goToStep]);
 
   const handlePrev = useCallback(() => {
-    if (step > 0) setStep((s) => s - 1);
-  }, [step]);
+    if (step > 0) goToStep(step - 1);
+  }, [step, goToStep]);
 
   const handleSkip = useCallback(() => {
     localStorage.setItem(TUTORIAL_STORAGE_KEY, "true");
     onComplete();
   }, [onComplete]);
 
-  // Cutout mask dimensions (with padding)
+  // Cutout mask
   const pad = 8;
   const cutout = targetRect
     ? {
@@ -270,6 +274,14 @@ export function TutorialOverlay({ onComplete }: TutorialOverlayProps) {
                   "0 12px 40px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.07)",
               }}
             >
+              {/* Step counter */}
+              <div
+                className="text-[10px] font-medium uppercase tracking-wider mb-1"
+                style={{ color: "var(--nx-text-dim)" }}
+              >
+                Step {step + 1} of {TUTORIAL_STEPS.length}
+              </div>
+
               {/* Title */}
               <div
                 className="text-sm font-bold mb-2"
@@ -290,22 +302,20 @@ export function TutorialOverlay({ onComplete }: TutorialOverlayProps) {
               <div className="flex items-center justify-between">
                 {/* Arrows + Dots */}
                 <div className="flex items-center gap-2">
-                  {/* Prev arrow */}
                   <button
                     onClick={handlePrev}
                     disabled={step === 0}
-                    className="text-white disabled:opacity-20 transition-opacity text-sm px-1"
+                    className="disabled:opacity-20 transition-opacity text-sm px-1"
                     style={{ color: "var(--nx-text-secondary)" }}
                   >
                     &lt;
                   </button>
 
-                  {/* Dots */}
                   <div className="flex items-center gap-1.5">
                     {TUTORIAL_STEPS.map((_, i) => (
                       <button
                         key={i}
-                        onClick={() => setStep(i)}
+                        onClick={() => goToStep(i)}
                         className="rounded-full transition-all"
                         style={{
                           width: i === step ? 10 : 6,
@@ -325,17 +335,16 @@ export function TutorialOverlay({ onComplete }: TutorialOverlayProps) {
                     ))}
                   </div>
 
-                  {/* Next arrow */}
                   <button
                     onClick={handleNext}
-                    className="text-white transition-opacity text-sm px-1"
+                    className="transition-opacity text-sm px-1"
                     style={{ color: "var(--nx-text-secondary)" }}
                   >
                     &gt;
                   </button>
                 </div>
 
-                {/* Skip / Finish button */}
+                {/* Skip / Finish */}
                 <button
                   onClick={step === TUTORIAL_STEPS.length - 1 ? handleNext : handleSkip}
                   className="text-xs font-medium px-3 py-1.5 rounded-lg transition-all hover:bg-white/5"

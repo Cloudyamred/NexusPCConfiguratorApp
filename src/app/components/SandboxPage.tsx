@@ -166,14 +166,41 @@ export function SandboxPage() {
   const [zoom, setZoom] = useState(0.85);
   const [nodes, setNodes] = useState<PCNodeState[]>([]);
   const [edges, setEdges] = useState<EdgeState[]>([]);
-  const [dashboardOpen, setDashboardOpen] = useState(() => window.innerWidth >= 768);
+  const [dashboardOpen, setDashboardOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [buildResults, setBuildResults] = useState<BuildResult[]>([]);
   const [showShortcuts, setShowShortcuts] = useState(false);
 
   // Welcome banner + tutorial state
-  const [showWelcome, setShowWelcome] = useState(() => !sessionStorage.getItem("nexus-pc-welcomed"));
+  const [showWelcome, setShowWelcome] = useState(true);
   const [showTutorial, setShowTutorial] = useState(false);
+  const [tutorialForceOpen, setTutorialForceOpen] = useState<"addpc" | "template" | null>(null);
+
+  // Tutorial behavioral script — auto-perform UI actions on step entry
+  const handleTutorialStepEnter = useCallback((stepIndex: number) => {
+    switch (stepIndex) {
+      case 0: // Choose Your PC — open AddPC popup
+        setTutorialForceOpen("addpc");
+        break;
+      case 1: // Pick Components — close AddPC popup, needs a node on canvas
+      case 2: // Wire It Together
+        setTutorialForceOpen(null);
+        break;
+      case 3: // Expand Network — highlight AddPC again
+        setTutorialForceOpen(null);
+        break;
+      case 4: // Analyze Build — open Dashboard
+        setTutorialForceOpen(null);
+        setDashboardOpen(true);
+        break;
+      case 5: // Export — Dashboard stays open
+        setTutorialForceOpen(null);
+        setDashboardOpen(true);
+        break;
+      default:
+        setTutorialForceOpen(null);
+    }
+  }, []);
 
   // Group metadata: name + category per group (keyed by anchor node ID)
   const [groupMeta, setGroupMeta] = useState<Record<string, { name: string; category: string }>>({});
@@ -1586,6 +1613,7 @@ export function SandboxPage() {
       <AddPCPopup
         onAddFormFactor={handleAddFormFactor}
         onLoadTemplate={handleLoadTemplate}
+        tutorialForceOpen={showTutorial ? tutorialForceOpen : null}
       />
 
       {/* Dashboard sidebar */}
@@ -1597,6 +1625,7 @@ export function SandboxPage() {
         networkInfo={networkInfo}
         onResetTutorial={() => {
           localStorage.removeItem(TUTORIAL_STORAGE_KEY);
+          setDashboardOpen(false);
           setShowTutorial(true);
         }}
       />
@@ -1605,7 +1634,6 @@ export function SandboxPage() {
       {showWelcome && (
         <WelcomeBanner
           onDismiss={() => {
-            sessionStorage.setItem("nexus-pc-welcomed", "true");
             setShowWelcome(false);
             // Start tutorial if not completed before
             if (!localStorage.getItem(TUTORIAL_STORAGE_KEY)) {
@@ -1617,7 +1645,13 @@ export function SandboxPage() {
 
       {/* Tutorial overlay */}
       {showTutorial && (
-        <TutorialOverlay onComplete={() => setShowTutorial(false)} />
+        <TutorialOverlay
+          onComplete={() => {
+            setShowTutorial(false);
+            setTutorialForceOpen(null);
+          }}
+          onStepEnter={handleTutorialStepEnter}
+        />
       )}
     </div>
   );

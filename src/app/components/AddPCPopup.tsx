@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Plus, LayoutTemplate, Server, Cpu, Box, Gamepad2, Monitor, Coffee,
@@ -23,10 +23,18 @@ const templateCards = [
 interface AddPCPopupProps {
   onAddFormFactor: (formFactor: string) => void;
   onLoadTemplate: (templateId: string) => void;
+  tutorialForceOpen?: "addpc" | "template" | null;
 }
 
-export function AddPCPopup({ onAddFormFactor, onLoadTemplate }: AddPCPopupProps) {
+export function AddPCPopup({ onAddFormFactor, onLoadTemplate, tutorialForceOpen }: AddPCPopupProps) {
   const [activePopup, setActivePopup] = useState<"none" | "addpc" | "template">("none");
+
+  // Allow tutorial to programmatically open the popup
+  useEffect(() => {
+    if (tutorialForceOpen === "addpc" || tutorialForceOpen === "template") {
+      setActivePopup(tutorialForceOpen);
+    }
+  }, [tutorialForceOpen]);
 
   const togglePopup = useCallback((type: "addpc" | "template") => {
     setActivePopup((prev) => (prev === type ? "none" : type));
