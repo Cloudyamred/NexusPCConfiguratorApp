@@ -470,6 +470,12 @@ export function SandboxPage() {
         storage: { x: cx - 340, y: cy + 310 },
         case: { x: cx + 340, y: cy - 70 },
         psu: { x: cx + 340, y: cy + 130 },
+        cpu_cooler: { x: cx - 340, y: cy + 460 },
+        case_fan: { x: cx + 340, y: cy + 280 },
+        rgb: { x: cx + 340, y: cy + 430 },
+        monitor: { x: cx + 680, y: cy - 140 },
+        keyboard: { x: cx + 680, y: cy + 10 },
+        mouse: { x: cx + 680, y: cy + 160 },
       };
 
       if (isMicroPC) {
@@ -479,18 +485,22 @@ export function SandboxPage() {
         delete positions.gpu;
         delete positions.case;
         delete positions.psu;
+        delete positions.cpu_cooler;
+        delete positions.case_fan;
+        delete positions.rgb;
       }
 
       const nodeMap: Record<string, string> = {};
 
-      (template as any).components.forEach((tc: any) => {
-        const comp = components.find((c) => c.id === tc.component_id);
+      // template.components is Record<string, string> (category → component_id)
+      Object.entries(template.components).forEach(([category, componentId]) => {
+        const compId = componentId as string;
+        const comp = components.find((c) => c.id === compId);
         if (!comp) return;
-        const category = comp.category;
         const pos = positions[category];
         if (!pos) return;
         const subType = category === "motherboard" ? comp.specs?.form_factor : undefined;
-        const id = addNode(category, subType, pos, tc.component_id);
+        const id = addNode(category, subType, pos, compId);
         nodeMap[category] = id;
       });
 
