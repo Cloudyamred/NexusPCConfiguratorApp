@@ -274,14 +274,12 @@ function classifyDaily(totalWattage: number): number {
   if (totalWattage < 1400) return 40;
   return 20;
 }
-// Work: price-to-performance — higher workstation score per $1000 = better
+// Work: price-to-performance — lower total price = better value
 function classifyWork(rawWorkScore: number, totalPrice: number): number {
-  if (totalPrice <= 0) return 20;
-  const valuePer1k = (rawWorkScore / totalPrice) * 1000;
-  if (valuePer1k >= 12) return 100;
-  if (valuePer1k >= 8) return 80;
-  if (valuePer1k >= 5) return 60;
-  if (valuePer1k >= 2) return 40;
+  if (totalPrice < 2000) return 100;
+  if (totalPrice < 3000) return 80;
+  if (totalPrice < 4000) return 60;
+  if (totalPrice <= 5000) return 40;
   return 20;
 }
 // Combine all three into a classified performance object
