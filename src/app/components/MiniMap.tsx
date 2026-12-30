@@ -1,4 +1,4 @@
-import { memo, useCallback, useRef, useState, useEffect } from "react";
+import { memo, useCallback, useRef, useState, useEffect, useMemo } from "react";
 import { NODE_WIDTH, NODE_HEADER_HEIGHT, type PCNodeState } from "./PCNode";
 import type { EdgeState, GroupBounds } from "./canvasTypes";
 import { ChevronDown, ChevronUp } from "lucide-react";
@@ -46,7 +46,6 @@ export const MiniMap = memo(function MiniMap({
   nodes,
   edges,
   groupBounds,
-  groupAnchors,
   zoom,
   panOffset,
   dashboardOpen,
@@ -56,74 +55,73 @@ export const MiniMap = memo(function MiniMap({
   const mapRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
 
-  // ── Compute world bounds ──
-  if (nodes.length === 0) return null;
+  // ── Compute world bounds (always, even if nodes empty — hooks must be unconditional) ──
+  const bounds = useMemo(() => {
+    if (nodes.length === 0) return null;
 
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  nodes.forEach((n) => {
-    const h = nodeHeight(n);
-    minX = Math.min(minX, n.x);
-    minY = Math.min(minY, n.y);
-    maxX = Math.max(maxX, n.x + NODE_WIDTH);
-    maxY = Math.max(maxY, n.y + h);
-  });
-  // Include group bounds
-  groupBounds.forEach((gb) => {
-    minX = Math.min(minX, gb.left);
-    minY = Math.min(minY, gb.top);
-    maxX = Math.max(maxX, gb.left + gb.width);
-    maxY = Math.max(maxY, gb.top + gb.height);
-  });
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    nodes.forEach((n) => {
+      const h = nodeHeight(n);
+      minX = Math.min(minX, n.x);
+      minY = Math.min(minY, n.y);
+      maxX = Math.max(maxX, n.x + NODE_WIDTH);
+      maxY = Math.max(maxY, n.y + h);
+    });
+    groupBounds.forEach((gb) => {
+      minX = Math.min(minX, gb.left);
+      minY = Math.min(minY, gb.top);
+      maxX = Math.max(maxX, gb.left + gb.width);
+      maxY = Math.max(maxY, gb.top + gb.height);
+    });
 
-  minX -= PADDING;
-  minY -= PADDING;
-  maxX += PADDING;
-  maxY += PADDING;
+    minX -= PADDING;
+    minY -= PADDING;
+    maxX += PADDING;
+    maxY += PADDING;
 
-  const worldW = maxX - minX || 1;
-  const worldH = maxY - minY || 1;
-  const scale = Math.min(MAP_W / worldW, MAP_H / worldH);
+    const worldW = maxX - minX || 1;
+    const worldH = maxY - minY || 1;
+    const scale = Math.min(MAP_W / worldW, MAP_H / worldH);
 
-  // Map from world coords → minimap coords
-  const toMapX = (wx: number) => (wx - minX) * scale;
-  const toMapY = (wy: number) => (wy - minY) * scale;
+    return { minX, minY, worldW, worldH, scale };
+  }, [nodes, groupBounds]);
 
-  const mapContentW = worldW * scale;
-  const mapContentH = worldH * scale;
-
-  // ── Viewport rect (what the user currently sees) ──
-  const canvasEl = document.querySelector("[data-tutorial='canvas-area']");
-  const canvasW = canvasEl ? canvasEl.clientWidth - (dashboardOpen ? 300 : 0) : window.innerWidth;
-  const canvasH = canvasEl ? canvasEl.clientHeight : window.innerHeight;
-
-  const vpWorldX = -panOffset.x / zoom;
-  const vpWorldY = -panOffset.y / zoom;
-  const vpWorldW = canvasW / zoom;
-  const vpWorldH = canvasH / zoom;
-
-  const vpLeft = toMapX(vpWorldX);
-  const vpTop = toMapY(vpWorldY);
-  const vpW = vpWorldW * scale;
-  const vpH = vpWorldH * scale;
+  // Stable refs for navigation so the useEffect never re-subscribes on every render
+  const boundsRef = useRef(bounds);
+  boundsRef.current = bounds;
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const panRef = useRef(panOffset);
+  panRef.current = panOffset;
+  const dashRef = useRef(dashboardOpen);
+  dashRef.current = dashboardOpen;
+  const onNavRef = useRef(onNavigate);
+  onNavRef.current = onNavigate;
 
   // ── Click / drag to navigate ──
   const navigateToMapPoint = useCallback(
     (clientX: number, clientY: number) => {
       const el = mapRef.current;
-      if (!el) return;
+      const b = boundsRef.current;
+      if (!el || !b) return;
       const rect = el.getBoundingClientRect();
       const mx = clientX - rect.left;
       const my = clientY - rect.top;
 
-      // Convert minimap coords → world coords (center viewport there)
-      const worldX = mx / scale + minX;
-      const worldY = my / scale + minY;
+      const worldX = mx / b.scale + b.minX;
+      const worldY = my / b.scale + b.minY;
 
-      const newPanX = -(worldX - vpWorldW / 2) * zoom;
-      const newPanY = -(worldY - vpWorldH / 2) * zoom;
-      onNavigate(newPanX, newPanY);
+      const canvasEl = document.querySelector("[data-tutorial='canvas-area']");
+      const canvasW = canvasEl ? canvasEl.clientWidth - (dashRef.current ? 300 : 0) : window.innerWidth;
+      const canvasH = canvasEl ? canvasEl.clientHeight : window.innerHeight;
+      const vpWorldW = canvasW / zoomRef.current;
+      const vpWorldH = canvasH / zoomRef.current;
+
+      const newPanX = -(worldX - vpWorldW / 2) * zoomRef.current;
+      const newPanY = -(worldY - vpWorldH / 2) * zoomRef.current;
+      onNavRef.current(newPanX, newPanY);
     },
-    [scale, minX, minY, vpWorldW, vpWorldH, zoom, onNavigate]
+    [] // stable — reads everything from refs
   );
 
   const handleMouseDown = useCallback(
@@ -151,6 +149,30 @@ export const MiniMap = memo(function MiniMap({
       window.removeEventListener("mouseup", handleMouseUp);
     };
   }, [navigateToMapPoint]);
+
+  // ── After all hooks, safe to bail ──
+  if (!bounds) return null;
+
+  const { minX, minY, worldW, worldH, scale } = bounds;
+  const toMapX = (wx: number) => (wx - minX) * scale;
+  const toMapY = (wy: number) => (wy - minY) * scale;
+  const mapContentW = worldW * scale;
+  const mapContentH = worldH * scale;
+
+  // Viewport rect
+  const canvasEl = document.querySelector("[data-tutorial='canvas-area']");
+  const canvasW = canvasEl ? canvasEl.clientWidth - (dashboardOpen ? 300 : 0) : window.innerWidth;
+  const canvasH = canvasEl ? canvasEl.clientHeight : window.innerHeight;
+
+  const vpWorldX = -panOffset.x / zoom;
+  const vpWorldY = -panOffset.y / zoom;
+  const vpWorldW = canvasW / zoom;
+  const vpWorldH = canvasH / zoom;
+
+  const vpLeft = toMapX(vpWorldX);
+  const vpTop = toMapY(vpWorldY);
+  const vpW = vpWorldW * scale;
+  const vpH = vpWorldH * scale;
 
   return (
     <div
