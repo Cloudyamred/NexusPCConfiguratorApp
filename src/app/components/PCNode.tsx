@@ -620,7 +620,13 @@ export const PCNode = memo(function PCNode({
                 animation: isPortHaloed ? undefined : (state === "red-pulse" ? "portPulse 1.5s ease-in-out infinite" : "none"),
               }}
             />
-            <span className="absolute left-6 top-1.5 text-[8px] text-gray-500 whitespace-nowrap pointer-events-none opacity-0 group-hover/port:opacity-100 transition-opacity">
+            <span
+              className="absolute left-6 top-0.5 text-[9px] font-medium whitespace-nowrap pointer-events-none transition-opacity"
+              style={{
+                color: "#5eead4",
+                opacity: state === "green" ? 0 : 0.85,
+              }}
+            >
               {portLabel}
             </span>
           </div>
@@ -654,7 +660,13 @@ export const PCNode = memo(function PCNode({
                 animation: isPortHaloed ? undefined : (state === "red-pulse" ? "portPulse 1.5s ease-in-out infinite" : "none"),
               }}
             />
-            <span className="absolute right-6 top-1.5 text-[8px] text-gray-500 whitespace-nowrap pointer-events-none opacity-0 group-hover/port:opacity-100 transition-opacity">
+            <span
+              className="absolute right-6 top-0.5 text-[9px] font-medium whitespace-nowrap pointer-events-none transition-opacity"
+              style={{
+                color: "#5eead4",
+                opacity: state === "green" ? 0 : 0.85,
+              }}
+            >
               {port.label}
             </span>
           </div>

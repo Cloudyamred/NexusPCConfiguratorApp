@@ -1,11 +1,11 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { PCNode, getNodePorts, NODE_WIDTH, NODE_HEADER_HEIGHT, type PCNodeState, type PortDef, type ConnectedSpecs } from "./PCNode";
 import { Dashboard, type NetworkInfo, type BuildResult } from "./Dashboard";
-import { AddPCPopup } from "./AddPCPopup";
+import { AddPCPopup, type AddPCPopupHandle } from "./AddPCPopup";
 import { CanvasContextMenu } from "./CanvasContextMenu";
 import { useStore, getComponentById } from "./store";
 import { calculateBuild } from "./api";
-import { Maximize2, Keyboard, GripHorizontal, Wifi, ChevronDown } from "lucide-react";
+import { Maximize2, Keyboard, GripHorizontal, Wifi, ChevronDown, Plus } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { WelcomeBanner } from "./WelcomeBanner";
 import { TutorialOverlay, TUTORIAL_STORAGE_KEY } from "./TutorialOverlay";
@@ -235,6 +235,7 @@ export function SandboxPage() {
   const components = useStore((s) => s.components);
   const templates = useStore((s) => s.templates);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const addPcRef = useRef<AddPCPopupHandle>(null);
 
   // ── Wheel zoom with native event (non-passive) ──
   useEffect(() => {
@@ -1627,11 +1628,8 @@ export function SandboxPage() {
           boxShadow: "0 2px 8px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.05)",
         }}
       >
-        {/* Zoom indicator (non-interactive, darker) */}
-        <div
-          className="px-3 py-1.5 text-[10px] font-mono"
-          style={{ color: "var(--nx-text-faint)" }}
-        >
+        {/* Zoom indicator (non-interactive) */}
+        <div className="px-3 py-1.5 text-[10px] font-mono text-white">
           {Math.round(zoom * 100)}%
         </div>
 
@@ -1651,14 +1649,28 @@ export function SandboxPage() {
         {/* Divider */}
         <div className="w-px h-4" style={{ background: "var(--nx-border)" }} />
 
-        {/* Shortcuts help toggle */}
+        {/* Shortcuts help toggle — desktop only */}
         <button
           onClick={() => setShowShortcuts((s) => !s)}
-          className="px-2 py-1.5 transition-colors hover:bg-white/5"
+          className="hidden md:block px-2 py-1.5 transition-colors hover:bg-white/5"
           style={{ color: "var(--nx-text-muted)" }}
           title="Keyboard Shortcuts (?)"
         >
           <Keyboard className="w-3.5 h-3.5" />
+        </button>
+
+        {/* Divider — desktop only (before + Add Component) */}
+        <div className="hidden md:block w-px h-4" style={{ background: "var(--nx-border)" }} />
+
+        {/* + Add Component button */}
+        <button
+          onClick={() => addPcRef.current?.openAddPC()}
+          className="flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-semibold transition-colors hover:brightness-110"
+          style={{ background: "rgba(0,128,128,0.2)", color: "#5eead4" }}
+          title="Add Component"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          <span>Add Component</span>
         </button>
       </div>
 
@@ -1699,6 +1711,7 @@ export function SandboxPage() {
 
       {/* Bottom buttons */}
       <AddPCPopup
+        ref={addPcRef}
         onAddFormFactor={handleAddFormFactor}
         onLoadTemplate={handleLoadTemplate}
         tutorialHalo={showTutorial && tutorialStep === 0}
