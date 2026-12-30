@@ -252,6 +252,11 @@ const CATEGORY_COLORS: Record<string, string> = {
   "Daily Use": "#14b8a6",
 };
 
+// Distinct colors for up to 8 builds in the comparison radar
+const COMPARISON_COLORS = [
+  "#00c3e8", "#f59e0b", "#a855f7", "#22c55e", "#ef4444", "#ec4899", "#06b6d4", "#84cc16",
+];
+
 // ── Animated Score Ring (SVG) ──
 function ScoreRing({ score, size = 100 }: { score: number; size?: number }) {
   const strokeWidth = 7;
@@ -321,13 +326,13 @@ function PerformanceRadar({ performance, buildCategory }: { performance: { gamin
   const fillColor = RADAR_FILL_COLORS[buildCategory] || "rgba(0,195,232,0.25)";
 
   return (
-    <div style={{ width: "100%", height: 150 }}>
+    <div style={{ width: "100%", height: 190 }}>
       <ResponsiveContainer width="100%" height="100%">
-        <RadarChart cx="50%" cy="50%" outerRadius="72%" data={data}>
-          <PolarGrid stroke="rgba(255,255,255,0.08)" />
+        <RadarChart cx="50%" cy="50%" outerRadius="80%" data={data}>
+          <PolarGrid stroke="rgba(255,255,255,0.18)" />
           <PolarAngleAxis
             dataKey="axis"
-            tick={{ fill: "rgba(255,255,255,0.55)", fontSize: 10, fontWeight: 600 }}
+            tick={{ fill: "#ffffff", fontSize: 11, fontWeight: 700 }}
           />
           <Radar
             dataKey="value"
@@ -337,6 +342,143 @@ function PerformanceRadar({ performance, buildCategory }: { performance: { gamin
           />
         </RadarChart>
       </ResponsiveContainer>
+    </div>
+  );
+}
+
+// ── Comparison Card — overlapped multi-build radar + table ──
+function ComparisonCard({ builds }: { builds: BuildResult[] }) {
+  const [expanded, setExpanded] = useState(true);
+
+  // Build merged radar data: each axis has one key per build
+  const radarData = useMemo(() => {
+    const axes = [
+      { axis: "Gaming", key: "gaming" as const },
+      { axis: "Work", key: "workstation" as const },
+      { axis: "Daily", key: "daily" as const },
+    ];
+    return axes.map(({ axis, key }) => {
+      const point: Record<string, any> = { axis };
+      builds.forEach((b, i) => {
+        point[`build_${i}`] = b.result.performance[key];
+      });
+      return point;
+    });
+  }, [builds]);
+
+  return (
+    <div
+      className="overflow-hidden"
+      style={{
+        background: "linear-gradient(180deg, #05404f, #022d38)",
+        border: "1px solid var(--nx-border)",
+        borderRadius: 10,
+        boxShadow: "0 4px 16px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.06), inset 0 -1px 0 rgba(0,0,0,0.2)",
+      }}
+    >
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="w-full flex items-center gap-2 px-3 py-2.5 transition-colors"
+        style={{ background: "linear-gradient(180deg, rgba(255,255,255,0.03), rgba(0,0,0,0.1))" }}
+        onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.04)"; }}
+        onMouseLeave={(e) => { e.currentTarget.style.background = "linear-gradient(180deg, rgba(255,255,255,0.03), rgba(0,0,0,0.1))"; }}
+      >
+        <BarChart3 className="w-3.5 h-3.5" style={{ color: "var(--nx-accent-bright)" }} />
+        <span className="text-[10px] font-semibold text-white uppercase tracking-wider flex-1 text-left">
+          Comparison ({builds.length} builds)
+        </span>
+        {expanded ? <ChevronUp className="w-3.5 h-3.5 text-[var(--nx-text-faint)]" /> : <ChevronDown className="w-3.5 h-3.5 text-[var(--nx-text-faint)]" />}
+      </button>
+
+      {expanded && (
+        <div className="px-3 pb-3" style={{ borderTop: "1px solid var(--nx-border)" }}>
+          {/* Overlapped Radar */}
+          <div style={{ width: "100%", height: 210 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <RadarChart cx="50%" cy="50%" outerRadius="72%" data={radarData}>
+                <PolarGrid stroke="rgba(255,255,255,0.18)" />
+                <PolarAngleAxis
+                  dataKey="axis"
+                  tick={{ fill: "#ffffff", fontSize: 11, fontWeight: 700 }}
+                />
+                {builds.map((b, i) => {
+                  const color = COMPARISON_COLORS[i % COMPARISON_COLORS.length];
+                  return (
+                    <Radar
+                      key={b.groupId}
+                      name={b.name}
+                      dataKey={`build_${i}`}
+                      stroke={color}
+                      fill={color}
+                      fillOpacity={0.08}
+                      strokeWidth={2}
+                    />
+                  );
+                })}
+                <Tooltip
+                  contentStyle={{
+                    background: "rgba(3,55,68,0.95)",
+                    border: "1px solid rgba(255,255,255,0.1)",
+                    borderRadius: 8,
+                    fontSize: 10,
+                    color: "#fff",
+                    boxShadow: "0 4px 12px rgba(0,0,0,0.4)",
+                  }}
+                  formatter={(value: number, name: string) => {
+                    const idx = parseInt(name.replace("build_", ""), 10);
+                    const label = builds[idx]?.name || name;
+                    return [`${value}%`, label];
+                  }}
+                />
+              </RadarChart>
+            </ResponsiveContainer>
+          </div>
+
+          {/* Legend dots */}
+          <div className="flex flex-wrap gap-x-3 gap-y-1 mb-3 justify-center">
+            {builds.map((b, i) => (
+              <div key={b.groupId} className="flex items-center gap-1 text-[9px]">
+                <div className="w-2 h-2 rounded-full shrink-0" style={{ background: COMPARISON_COLORS[i % COMPARISON_COLORS.length] }} />
+                <span className="text-white truncate" style={{ maxWidth: 80 }}>{b.name}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* Comparison table */}
+          <div
+            className="rounded-lg overflow-hidden"
+            style={{ border: "1px solid var(--nx-border)" }}
+          >
+            {/* Table header */}
+            <div
+              className="grid grid-cols-[1fr_70px_80px] gap-1 px-2 py-1.5 text-[9px] font-semibold uppercase tracking-wider"
+              style={{ background: "rgba(0,0,0,0.25)", color: "var(--nx-text-faint)" }}
+            >
+              <span>Build</span>
+              <span className="text-right">Power</span>
+              <span className="text-right">Price</span>
+            </div>
+            {/* Table rows */}
+            {builds.map((b, i) => (
+              <div
+                key={b.groupId}
+                className="grid grid-cols-[1fr_70px_80px] gap-1 px-2 py-1.5 text-[10px] items-center"
+                style={{
+                  borderTop: "1px solid var(--nx-border)",
+                  background: i % 2 === 0 ? "rgba(0,0,0,0.08)" : "transparent",
+                }}
+              >
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="w-2 h-2 rounded-full shrink-0" style={{ background: COMPARISON_COLORS[i % COMPARISON_COLORS.length] }} />
+                  <span className="text-white truncate">{b.name}</span>
+                </div>
+                <span className="text-right font-mono text-amber-400">{b.result.total_wattage}W</span>
+                <span className="text-right font-mono text-emerald-400">${b.result.total_price_usd.toLocaleString()}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -493,7 +635,7 @@ function BuildSection({ build, defaultOpen }: { build: BuildResult; defaultOpen:
           <PerformanceRadar performance={r.performance} buildCategory={build.category} />
 
           {/* Performance value labels */}
-          <div className="grid grid-cols-3 gap-1 text-center text-[9px]">
+          <div className="grid grid-cols-3 gap-1 text-center text-[9px] -mt-2">
             <div>
               <div className="font-bold font-mono text-white">{r.performance.gaming}%</div>
               <div style={{ color: "#f59e0b" }}>Gaming</div>
@@ -655,6 +797,11 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
                 </div>
               )}
             </div>
+          )}
+
+          {/* Comparison Card — overlapped radar + power/price table (2+ builds) */}
+          {buildResults.length > 1 && (
+            <ComparisonCard builds={buildResults} />
           )}
 
           {/* Per-build sections */}
