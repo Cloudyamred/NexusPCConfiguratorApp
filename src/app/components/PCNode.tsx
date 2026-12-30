@@ -188,7 +188,7 @@ function filterByCompatibility(
       if (mobo.memory_type && s.memory_type !== mobo.memory_type) return false;
     }
 
-    // Motherboard ��� CPU: socket + memory_type
+    // Motherboard  CPU: socket + memory_type
     if (category === "motherboard" && connected.cpu) {
       const cpu = connected.cpu;
       if (cpu.socket && s.socket !== cpu.socket) return false;
@@ -500,7 +500,7 @@ export const PCNode = memo(function PCNode({
           )}
 
           {/* Dropdown */}
-          <div className="relative" ref={dropdownRef}>
+          <div className="relative" ref={dropdownRef} data-tutorial="node-dropdown">
             <button
               onClick={(e) => { e.stopPropagation(); setDropdownOpen(!dropdownOpen); }}
               className="w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-xs transition-colors"
@@ -598,6 +598,7 @@ export const PCNode = memo(function PCNode({
             style={{ left: -14, top: top - 14, width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
             onMouseDown={(e) => { e.stopPropagation(); onPortMouseDown(id, port.id, "left", e); }}
             onMouseUp={(e) => { e.stopPropagation(); onPortMouseUp(id, port.id, "left"); }}
+            {...(i === 0 ? { "data-tutorial": "node-port" } : {})}
           >
             <div
               className="w-3 h-3 rounded-full cursor-crosshair border-2 transition-all group-hover/port:scale-125"

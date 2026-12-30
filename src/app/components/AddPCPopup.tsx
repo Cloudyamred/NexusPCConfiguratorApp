@@ -93,6 +93,7 @@ export function AddPCPopup({ onAddFormFactor, onLoadTemplate }: AddPCPopupProps)
 
       {/* Bottom segmented control — teal | coral split with skeuomorphic styling */}
       <div
+        data-tutorial="add-pc-button"
         className="flex rounded-xl overflow-hidden"
         style={{
           border: "1px solid var(--nx-border)",

@@ -2,7 +2,7 @@ import { memo, useState, useMemo } from "react";
 import {
   Info, Zap, DollarSign, Download, BarChart3,
   ChevronRight, ChevronLeft, Gauge, Wifi, ChevronDown, ChevronUp,
-  Layers,
+  Layers, RotateCcw,
 } from "lucide-react";
 import type { CalculationResult } from "./store";
 
@@ -25,6 +25,7 @@ interface DashboardProps {
   buildResults: BuildResult[];
   onExport: () => void;
   networkInfo?: NetworkInfo | null;
+  onResetTutorial?: () => void;
 }
 
 function InfoTooltip({ text }: { text: string }) {
@@ -184,7 +185,7 @@ function BuildSection({ build, defaultOpen }: { build: BuildResult; defaultOpen:
   );
 }
 
-export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults, onExport, networkInfo }: DashboardProps) {
+export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults, onExport, networkInfo, onResetTutorial }: DashboardProps) {
   // Combined totals across all builds
   const totals = useMemo(() => {
     if (buildResults.length === 0) {
@@ -231,7 +232,8 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
 
       {/* Sidebar — glassmorphic panel */}
       <div
-        className={`absolute top-0 right-0 h-full z-20 transition-transform duration-300 ease-in-out overflow-y-auto backdrop-blur-xl ${
+        data-tutorial="dashboard-panel"
+        className={`absolute top-0 right-0 h-full z-20 transition-transform duration-300 ease-in-out flex flex-col backdrop-blur-xl ${
           open ? "translate-x-0" : "translate-x-full"
         }`}
         style={{
@@ -241,7 +243,7 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
           boxShadow: "-4px 0 24px rgba(0,0,0,0.2)",
         }}
       >
-        <div className="p-4 space-y-6">
+        <div className="p-4 space-y-6 flex-1 overflow-y-auto">
           {/* Dashboard heading — vertically centered with the toggle button */}
           <div className="flex items-center gap-2 h-[36px]">
             <Gauge className="w-4 h-4" style={{ color: "var(--nx-accent-bright)" }} />
@@ -356,6 +358,7 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
             </div>
             <button
               onClick={onExport}
+              data-tutorial="export-button"
               className="w-full py-2 rounded-lg text-xs font-semibold text-white transition-all hover:brightness-110"
               style={{
                 background: "linear-gradient(180deg, #e8644a, #c44428)",
@@ -364,6 +367,44 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
             >
               Export Build (.txt)
             </button>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div
+          className="shrink-0 flex items-center justify-between px-4 py-3"
+          style={{
+            borderTop: "1px solid var(--nx-border)",
+            background: "rgba(2, 45, 56, 0.85)",
+          }}
+        >
+          {/* Left: Reset tutorial */}
+          {onResetTutorial && (
+            <button
+              onClick={onResetTutorial}
+              className="flex items-center gap-1 text-[10px] transition-colors hover:opacity-80"
+              style={{ color: "var(--nx-text-dim)" }}
+              title="Restart tutorial"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Tutorial</span>
+            </button>
+          )}
+          {!onResetTutorial && <div />}
+
+          {/* Right: Credits */}
+          <div className="flex items-center gap-1.5 text-[10px]" style={{ color: "var(--nx-text-dim)" }}>
+            <span>Renaldy Dermawan</span>
+            <span style={{ color: "var(--nx-border-subtle)" }}>&middot;</span>
+            <a
+              href="https://on.contra.com/GqrWLt"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="transition-colors hover:opacity-80"
+              style={{ color: "var(--nx-accent-bright)" }}
+            >
+              #FigmaMakeathon
+            </a>
           </div>
         </div>
       </div>

@@ -7,6 +7,8 @@ import { useStore, getComponentById } from "./store";
 import { calculateBuild } from "./api";
 import { Maximize2, Keyboard, GripHorizontal, Wifi, ChevronDown } from "lucide-react";
 import { AnimatePresence } from "motion/react";
+import { WelcomeBanner } from "./WelcomeBanner";
+import { TutorialOverlay, TUTORIAL_STORAGE_KEY } from "./TutorialOverlay";
 
 // ── Edge type ──
 interface EdgeState {
@@ -168,6 +170,10 @@ export function SandboxPage() {
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [buildResults, setBuildResults] = useState<BuildResult[]>([]);
   const [showShortcuts, setShowShortcuts] = useState(false);
+
+  // Welcome banner + tutorial state
+  const [showWelcome, setShowWelcome] = useState(() => !sessionStorage.getItem("nexus-pc-welcomed"));
+  const [showTutorial, setShowTutorial] = useState(false);
 
   // Group metadata: name + category per group (keyed by anchor node ID)
   const [groupMeta, setGroupMeta] = useState<Record<string, { name: string; category: string }>>({});
@@ -1589,7 +1595,30 @@ export function SandboxPage() {
         buildResults={buildResults}
         onExport={handleExport}
         networkInfo={networkInfo}
+        onResetTutorial={() => {
+          localStorage.removeItem(TUTORIAL_STORAGE_KEY);
+          setShowTutorial(true);
+        }}
       />
+
+      {/* Welcome banner — once per session */}
+      {showWelcome && (
+        <WelcomeBanner
+          onDismiss={() => {
+            sessionStorage.setItem("nexus-pc-welcomed", "true");
+            setShowWelcome(false);
+            // Start tutorial if not completed before
+            if (!localStorage.getItem(TUTORIAL_STORAGE_KEY)) {
+              setTimeout(() => setShowTutorial(true), 300);
+            }
+          }}
+        />
+      )}
+
+      {/* Tutorial overlay */}
+      {showTutorial && (
+        <TutorialOverlay onComplete={() => setShowTutorial(false)} />
+      )}
     </div>
   );
 }

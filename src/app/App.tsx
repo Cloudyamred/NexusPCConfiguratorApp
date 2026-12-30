@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { RouterProvider, createBrowserRouter } from "react-router";
-import { LandingPage } from "./components/LandingPage";
 import { SandboxPage } from "./components/SandboxPage";
 import { seedDatabase, fetchAllData } from "./components/api";
 import { updateStore } from "./components/store";
@@ -55,7 +54,7 @@ function AppLoader({ children }: { children: React.ReactNode }) {
 const router = createBrowserRouter([
   {
     path: "/",
-    element: <LandingPage />,
+    element: <SandboxPage />,
   },
   {
     path: "/sandbox",
