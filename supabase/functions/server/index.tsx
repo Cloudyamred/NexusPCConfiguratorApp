@@ -229,7 +229,7 @@ app.get("/make-server-6a3a96ed/node-map", async (c) => {
   }
 });
 
-// ────────────────────────────────��───────────────────────────
+// ───────────────────────────────────────────────────────────
 // POST CALCULATE — Accepts a build (component IDs) and returns
 // performance scores, power estimation, and total price.
 // ─────────────────────────────────────────────────────────────
@@ -545,7 +545,7 @@ app.delete("/make-server-6a3a96ed/builds/:id", async (c) => {
 // ─────────────────────────────────────────────────────────────
 // PRODUCT IMAGES — Upload / Get / List category images
 // Stored in Supabase Storage bucket
-// ──────────────────────────────────────────────────���─────────
+// ───────────────────────────────────────────────────────────
 
 const VALID_CATEGORIES = [
   "cpu", "motherboard", "gpu", "ram", "storage", "psu", "case",
@@ -817,7 +817,7 @@ app.post("/make-server-6a3a96ed/product-image-apply", async (c) => {
   }
 });
 
-// ──────────────────────────────────────────���──────────────────
+// ────────────────────────────────────────────────────────────
 // OPEN ICECAT — Product search & image fetching
 // Uses Icecat's live JSON API to find PC component images
 // Docs: https://icecat.biz/en/menu/open-icecat-api
@@ -868,6 +868,40 @@ app.get("/make-server-6a3a96ed/icecat/search", async (c) => {
     if (!res.ok) {
       const text = await res.text();
       console.log(`Icecat API error (${res.status}): ${text}`);
+
+      // ── Auto-fallback: on 404 (product not found), try index search ──
+      if (res.status === 404) {
+        const fallbackQuery = [brand, productCode, query].filter(Boolean).join(" ");
+        console.log(`Icecat exact match failed, falling back to index search: "${fallbackQuery}"`);
+        try {
+          const indexUrl = `${ICECAT_BASE}/rest/product-search?q=${encodeURIComponent(fallbackQuery)}&n=8&stype=JSON`;
+          const indexRes = await fetch(indexUrl, { headers: { Authorization: getIcecatAuth() } });
+          if (indexRes.ok) {
+            const indexData = await indexRes.json();
+            const products = (indexData?.products || indexData?.data?.products || []).map((p: any) => ({
+              icecat_id: p?.product_id || p?.ID || "",
+              brand: p?.supplier || p?.Brand || "",
+              productName: p?.short_name || p?.ProductName || p?.name || "",
+              productCode: p?.mpn || p?.ProductCode || "",
+              thumbPic: p?.thumb_pic || p?.ThumbPic || "",
+              highPic: p?.high_pic || p?.HighPic || "",
+              category: p?.catid_name || p?.Category || "",
+            }));
+            if (products.length > 0) {
+              return c.json({
+                status: "ok",
+                data: null,
+                fallback: true,
+                fallbackMessage: `Exact product not found. Showing ${products.length} index results instead.`,
+                indexResults: products,
+              });
+            }
+          }
+        } catch (fbErr) {
+          console.log("Fallback index search also failed:", fbErr);
+        }
+      }
+
       return c.json({
         status: "error",
         message: `Icecat API returned ${res.status}: ${text.substring(0, 500)}`,

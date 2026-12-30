@@ -178,12 +178,13 @@ export interface IcecatIndexItem {
   category: string;
 }
 
-/** Search Icecat by brand + product code (exact match) */
-export async function icecatSearch(
+/** Search Icecat by brand + product code (exact match).
+ *  Returns full JSON response including possible fallback index results. */
+export async function icecatSearchRaw(
   brand?: string,
   productCode?: string,
   query?: string
-): Promise<IcecatSearchResult | null> {
+): Promise<any> {
   const params = new URLSearchParams();
   if (brand) params.set("brand", brand);
   if (productCode) params.set("productcode", productCode);
@@ -193,7 +194,16 @@ export async function icecatSearch(
     method: "GET",
     headers,
   });
-  const json = await res.json();
+  return res.json();
+}
+
+/** Search Icecat by brand + product code (exact match) */
+export async function icecatSearch(
+  brand?: string,
+  productCode?: string,
+  query?: string
+): Promise<IcecatSearchResult | null> {
+  const json = await icecatSearchRaw(brand, productCode, query);
   if (json.status !== "ok") {
     console.error("Icecat search error:", json.message);
     return null;
