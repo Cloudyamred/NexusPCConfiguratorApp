@@ -1,4 +1,4 @@
-import { useState, useCallback, useImperativeHandle, forwardRef } from "react";
+import { useState, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Plus, LayoutTemplate, Server, Cpu, Box, Gamepad2, Monitor, Coffee,
@@ -27,16 +27,8 @@ interface AddPCPopupProps {
   tutorialHalo?: boolean;
 }
 
-export interface AddPCPopupHandle {
-  openAddPC: () => void;
-}
-
-export const AddPCPopup = forwardRef<AddPCPopupHandle, AddPCPopupProps>(function AddPCPopup({ onAddFormFactor, onLoadTemplate, tutorialHalo }, ref) {
+export function AddPCPopup({ onAddFormFactor, onLoadTemplate, tutorialHalo }: AddPCPopupProps) {
   const [activePopup, setActivePopup] = useState<"none" | "addpc" | "template">("none");
-
-  useImperativeHandle(ref, () => ({
-    openAddPC: () => setActivePopup((prev) => (prev === "addpc" ? "none" : "addpc")),
-  }));
 
   const togglePopup = useCallback((type: "addpc" | "template") => {
     setActivePopup((prev) => (prev === type ? "none" : type));
@@ -149,4 +141,4 @@ export const AddPCPopup = forwardRef<AddPCPopupHandle, AddPCPopupProps>(function
       </div>
     </div>
   );
-});
+}

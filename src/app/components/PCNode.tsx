@@ -566,12 +566,12 @@ export const PCNode = memo(function PCNode({
             <div className="mt-2 pt-2 space-y-1" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
               <div className="flex justify-between text-[10px]">
                 <span style={{ color: "var(--nx-text-faint)" }}>Brand</span>
-                <span style={{ color: "var(--nx-text-secondary)" }}>{selectedComp.brand}</span>
+                <span style={{ color: "#f59e0b" }}>{selectedComp.brand}</span>
               </div>
               {Object.entries(selectedComp.specs).slice(0, 4).map(([key, val]) => (
                 <div key={key} className="flex justify-between text-[10px]">
                   <span style={{ color: "var(--nx-text-faint)" }}>{key.replace(/_/g, " ")}</span>
-                  <span className="text-right max-w-[120px] truncate" style={{ color: "var(--nx-text-secondary)" }}>
+                  <span className="text-right max-w-[120px] truncate" style={{ color: "#f59e0b" }}>
                     {typeof val === "boolean" ? (val ? "Yes" : "No") :
                      Array.isArray(val) ? val.join(", ") : String(val)}
                   </span>
@@ -621,10 +621,12 @@ export const PCNode = memo(function PCNode({
               }}
             />
             <span
-              className="absolute left-6 top-0.5 text-[9px] font-medium whitespace-nowrap pointer-events-none transition-opacity"
+              className="absolute top-0.5 text-[9px] font-semibold whitespace-nowrap pointer-events-none transition-opacity"
               style={{
                 color: "#5eead4",
                 opacity: state === "green" ? 0 : 0.85,
+                right: "100%",
+                marginRight: 6,
               }}
             >
               {portLabel}
@@ -661,10 +663,12 @@ export const PCNode = memo(function PCNode({
               }}
             />
             <span
-              className="absolute right-6 top-0.5 text-[9px] font-medium whitespace-nowrap pointer-events-none transition-opacity"
+              className="absolute top-0.5 text-[9px] font-semibold whitespace-nowrap pointer-events-none transition-opacity"
               style={{
                 color: "#5eead4",
                 opacity: state === "green" ? 0 : 0.85,
+                left: "100%",
+                marginLeft: 6,
               }}
             >
               {port.label}

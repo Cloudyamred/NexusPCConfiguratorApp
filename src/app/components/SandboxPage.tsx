@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { PCNode, getNodePorts, NODE_WIDTH, NODE_HEADER_HEIGHT, type PCNodeState, type PortDef, type ConnectedSpecs } from "./PCNode";
 import { Dashboard, type NetworkInfo, type BuildResult } from "./Dashboard";
-import { AddPCPopup, type AddPCPopupHandle } from "./AddPCPopup";
+import { AddPCPopup } from "./AddPCPopup";
 import { CanvasContextMenu } from "./CanvasContextMenu";
 import { useStore, getComponentById } from "./store";
 import { calculateBuild } from "./api";
@@ -235,7 +235,6 @@ export function SandboxPage() {
   const components = useStore((s) => s.components);
   const templates = useStore((s) => s.templates);
   const canvasRef = useRef<HTMLDivElement>(null);
-  const addPcRef = useRef<AddPCPopupHandle>(null);
 
   // ── Wheel zoom with native event (non-passive) ──
   useEffect(() => {
@@ -1646,8 +1645,8 @@ export function SandboxPage() {
           <Maximize2 className="w-3.5 h-3.5" />
         </button>
 
-        {/* Divider */}
-        <div className="w-px h-4" style={{ background: "var(--nx-border)" }} />
+        {/* Divider — desktop only */}
+        <div className="hidden md:block w-px h-4" style={{ background: "var(--nx-border)" }} />
 
         {/* Shortcuts help toggle — desktop only */}
         <button
@@ -1662,9 +1661,12 @@ export function SandboxPage() {
         {/* Divider — desktop only (before + Add Component) */}
         <div className="hidden md:block w-px h-4" style={{ background: "var(--nx-border)" }} />
 
-        {/* + Add Component button */}
+        {/* + Add Component button — opens context menu (same as right-click) */}
         <button
-          onClick={() => addPcRef.current?.openAddPC()}
+          onClick={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            setContextMenu({ x: rect.left, y: rect.bottom + 8 });
+          }}
           className="flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-semibold transition-colors hover:brightness-110"
           style={{ background: "rgba(0,128,128,0.2)", color: "#5eead4" }}
           title="Add Component"
@@ -1711,7 +1713,6 @@ export function SandboxPage() {
 
       {/* Bottom buttons */}
       <AddPCPopup
-        ref={addPcRef}
         onAddFormFactor={handleAddFormFactor}
         onLoadTemplate={handleLoadTemplate}
         tutorialHalo={showTutorial && tutorialStep === 0}
