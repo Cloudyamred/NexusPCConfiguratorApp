@@ -305,7 +305,7 @@ export const MiniMap = memo(function MiniMap({
   return (
     <>
       {/* ── Mobile: icon button bottom-right + flyout map above ── */}
-      <div className="md:hidden absolute z-20 select-none" style={{ right: 16, bottom: 24 }}>
+      <div className="md:hidden absolute z-20 select-none" style={{ right: 16, bottom: "max(24px, env(safe-area-inset-bottom, 0px))" }}>
         {/* Expanded map panel — opens upward */}
         {(mapPanel || emptyPanel) && (
           <div className="mb-2" style={{ marginLeft: -(MAP_W - 40) }}>

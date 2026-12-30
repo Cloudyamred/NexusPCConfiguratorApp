@@ -47,7 +47,9 @@ export function AddPCPopup({ onAddFormFactor, onLoadTemplate, tutorialHalo }: Ad
   const cards = activePopup === "addpc" ? formFactorCards : activePopup === "template" ? templateCards : [];
 
   return (
-    <div className="absolute bottom-6 left-4 md:left-1/2 md:-translate-x-1/2 z-30 flex flex-col items-start md:items-center gap-3 w-auto max-w-[calc(100vw-5rem)] md:max-w-none md:w-auto">
+    <div className="absolute left-4 md:left-1/2 md:-translate-x-1/2 z-30 flex flex-col items-start md:items-center gap-3 w-auto max-w-[calc(100vw-5rem)] md:max-w-none md:w-auto"
+      style={{ bottom: "max(1.5rem, env(safe-area-inset-bottom, 0px))" }}
+    >
       {/* Popup cards */}
       <AnimatePresence>
         {activePopup !== "none" && (

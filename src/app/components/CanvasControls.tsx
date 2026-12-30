@@ -159,7 +159,8 @@ export const CanvasControls = memo(function CanvasControls({
           title="Add Component"
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>Add Component</span>
+          <span className="hidden sm:inline">Add Component</span>
+          <span className="sm:hidden">Add</span>
         </button>
       </div>
 
