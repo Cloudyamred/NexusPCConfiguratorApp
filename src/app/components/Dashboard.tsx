@@ -5,6 +5,10 @@ import {
   Layers, RotateCcw,
 } from "lucide-react";
 import type { CalculationResult } from "./store";
+import {
+  RadarChart, PolarGrid, PolarAngleAxis, Radar,
+  PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
+} from "recharts";
 
 /* ── Custom scrollbar CSS for the dashboard ── */
 const DASHBOARD_SCROLLBAR_CSS = `
@@ -207,23 +211,6 @@ function NetworkInfoContent() {
   );
 }
 
-function PerformanceBar({ label, value, color }: { label: string; value: number; color: string }) {
-  return (
-    <div className="space-y-1">
-      <div className="flex justify-between text-[10px]">
-        <span className="text-white">{label}</span>
-        <span className="text-white font-mono">{value}%</span>
-      </div>
-      <div className="w-full bg-[var(--nx-card-solid)] rounded-full h-2 overflow-hidden">
-        <div
-          className="h-full rounded-full transition-all duration-700 ease-out"
-          style={{ width: `${value}%`, background: color }}
-        />
-      </div>
-    </div>
-  );
-}
-
 const speedTiers = [
   { label: "4K Streaming", minMbps: 201, maxMbps: 1000, color: "#22c55e" },
   { label: "Heavy Work", minMbps: 51, maxMbps: 200, color: "#f59e0b" },
@@ -264,6 +251,196 @@ const CATEGORY_COLORS: Record<string, string> = {
   Workstation: "#8b5cf6",
   "Daily Use": "#14b8a6",
 };
+
+// ── Animated Score Ring (SVG) ──
+function ScoreRing({ score, size = 100 }: { score: number; size?: number }) {
+  const strokeWidth = 7;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const pct = Math.min(100, Math.max(0, score));
+  const offset = circumference - (pct / 100) * circumference;
+  const center = size / 2;
+
+  // Color based on score
+  const color = score >= 70 ? "#22c55e" : score >= 40 ? "#f59e0b" : "#ef4444";
+
+  return (
+    <div className="relative inline-flex items-center justify-center" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="transform -rotate-90">
+        {/* Track */}
+        <circle
+          cx={center} cy={center} r={radius}
+          fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth={strokeWidth}
+        />
+        {/* Active arc */}
+        <circle
+          cx={center} cy={center} r={radius}
+          fill="none" stroke={color} strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          style={{ transition: "stroke-dashoffset 1s ease-out, stroke 0.5s ease" }}
+        />
+        {/* Glow overlay */}
+        <circle
+          cx={center} cy={center} r={radius}
+          fill="none" stroke={color} strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          style={{ transition: "stroke-dashoffset 1s ease-out", filter: `blur(4px)`, opacity: 0.4 }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-3xl font-black tabular-nums text-white">{score}</span>
+        <span className="text-[8px] uppercase tracking-widest" style={{ color: "#5eead4" }}>Score</span>
+      </div>
+    </div>
+  );
+}
+
+// ── Mini Radar Chart ──
+const RADAR_FILL_COLORS: Record<string, string> = {
+  Gaming: "rgba(245,158,11,0.35)",
+  Workstation: "rgba(139,92,246,0.35)",
+  "Daily Use": "rgba(20,184,166,0.35)",
+};
+const RADAR_STROKE_COLORS: Record<string, string> = {
+  Gaming: "#f59e0b",
+  Workstation: "#8b5cf6",
+  "Daily Use": "#14b8a6",
+};
+
+function PerformanceRadar({ performance, buildCategory }: { performance: { gaming: number; workstation: number; daily: number }; buildCategory: string }) {
+  const data = [
+    { axis: "Gaming", value: performance.gaming },
+    { axis: "Work", value: performance.workstation },
+    { axis: "Daily", value: performance.daily },
+  ];
+  const strokeColor = RADAR_STROKE_COLORS[buildCategory] || "#00c3e8";
+  const fillColor = RADAR_FILL_COLORS[buildCategory] || "rgba(0,195,232,0.25)";
+
+  return (
+    <div style={{ width: "100%", height: 150 }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <RadarChart cx="50%" cy="50%" outerRadius="72%" data={data}>
+          <PolarGrid stroke="rgba(255,255,255,0.08)" />
+          <PolarAngleAxis
+            dataKey="axis"
+            tick={{ fill: "rgba(255,255,255,0.55)", fontSize: 10, fontWeight: 600 }}
+          />
+          <Radar
+            dataKey="value"
+            stroke={strokeColor}
+            fill={fillColor}
+            strokeWidth={2}
+          />
+        </RadarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+// ── Cost Breakdown Donut ──
+const COST_CATEGORY_COLORS: Record<string, string> = {
+  cpu: "#f59e0b",
+  motherboard: "#3b82f6",
+  gpu: "#ef4444",
+  ram: "#22c55e",
+  storage: "#8b5cf6",
+  psu: "#f97316",
+  case: "#06b6d4",
+  cpu_cooler: "#14b8a6",
+  case_fan: "#6366f1",
+  rgb: "#ec4899",
+  monitor: "#a855f7",
+  keyboard: "#84cc16",
+  mouse: "#64748b",
+  router: "#0ea5e9",
+};
+
+const COST_CATEGORY_LABELS: Record<string, string> = {
+  cpu: "CPU", motherboard: "Mobo", gpu: "GPU", ram: "RAM", storage: "Storage",
+  psu: "PSU", case: "Case", cpu_cooler: "Cooler", case_fan: "Fan", rgb: "RGB",
+  monitor: "Monitor", keyboard: "KB", mouse: "Mouse", router: "Router",
+};
+
+function CostDonut({ result }: { result: CalculationResult }) {
+  const comps = result.resolved_components;
+  if (!comps || comps.length === 0) return null;
+
+  // Aggregate by category
+  const byCat: Record<string, number> = {};
+  comps.forEach((c) => {
+    byCat[c.category] = (byCat[c.category] || 0) + c.price_usd;
+  });
+
+  const data = Object.entries(byCat)
+    .filter(([, v]) => v > 0)
+    .sort((a, b) => b[1] - a[1])
+    .map(([cat, value]) => ({
+      name: COST_CATEGORY_LABELS[cat] || cat,
+      value,
+      color: COST_CATEGORY_COLORS[cat] || "#6b7280",
+    }));
+
+  if (data.length === 0) return null;
+
+  return (
+    <div>
+      <div className="text-[10px] font-semibold text-white mb-1 flex items-center gap-1">
+        <DollarSign className="w-3 h-3 text-emerald-400" /> Cost Breakdown
+      </div>
+      <div className="flex items-center gap-2">
+        <div style={{ width: 90, height: 90 }} className="shrink-0">
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={data}
+                dataKey="value"
+                nameKey="name"
+                cx="50%" cy="50%"
+                innerRadius={25}
+                outerRadius={40}
+                paddingAngle={2}
+                strokeWidth={0}
+              >
+                {data.map((entry, i) => (
+                  <Cell key={i} fill={entry.color} />
+                ))}
+              </Pie>
+              <Tooltip
+                contentStyle={{
+                  background: "rgba(3,55,68,0.95)",
+                  border: "1px solid rgba(255,255,255,0.1)",
+                  borderRadius: 8,
+                  fontSize: 11,
+                  color: "#fff",
+                  boxShadow: "0 4px 12px rgba(0,0,0,0.4)",
+                }}
+                formatter={(value: number) => [`$${value}`, ""]}
+              />
+            </PieChart>
+          </ResponsiveContainer>
+        </div>
+        <div className="flex-1 space-y-0.5 overflow-hidden">
+          {data.slice(0, 5).map((d) => (
+            <div key={d.name} className="flex items-center gap-1.5 text-[9px]">
+              <div className="w-2 h-2 rounded-full shrink-0" style={{ background: d.color }} />
+              <span className="text-white truncate flex-1">{d.name}</span>
+              <span className="text-emerald-400 font-mono shrink-0">${d.value}</span>
+            </div>
+          ))}
+          {data.length > 5 && (
+            <div className="text-[8px]" style={{ color: "var(--nx-text-dim)" }}>
+              +{data.length - 5} more
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function BuildSection({ build, defaultOpen }: { build: BuildResult; defaultOpen: boolean }) {
   const [expanded, setExpanded] = useState(defaultOpen);
@@ -307,31 +484,44 @@ function BuildSection({ build, defaultOpen }: { build: BuildResult; defaultOpen:
 
       {expanded && (
         <div className="px-3 pb-3 space-y-3" style={{ borderTop: "1px solid var(--nx-border)", boxShadow: "inset 0 2px 6px rgba(0,0,0,0.15)" }}>
-          {/* Big Score */}
-          <div className="text-center pt-3">
-            <div className="text-4xl font-black tabular-nums text-white">
-              {r.big_score}
+          {/* Animated Score Ring */}
+          <div className="flex justify-center pt-3">
+            <ScoreRing score={r.big_score} size={100} />
+          </div>
+
+          {/* Radar chart — Gaming / Workstation / Daily */}
+          <PerformanceRadar performance={r.performance} buildCategory={build.category} />
+
+          {/* Performance value labels */}
+          <div className="grid grid-cols-3 gap-1 text-center text-[9px]">
+            <div>
+              <div className="font-bold font-mono text-white">{r.performance.gaming}%</div>
+              <div style={{ color: "#f59e0b" }}>Gaming</div>
             </div>
-            <div className="text-[9px] uppercase tracking-widest mt-0.5" style={{ color: "#5eead4" }}>Score</div>
+            <div>
+              <div className="font-bold font-mono text-white">{r.performance.workstation}%</div>
+              <div style={{ color: "#8b5cf6" }}>Work</div>
+            </div>
+            <div>
+              <div className="font-bold font-mono text-white">{r.performance.daily}%</div>
+              <div style={{ color: "#14b8a6" }}>Daily</div>
+            </div>
           </div>
 
-          {/* Performance bars */}
-          <div className="space-y-2">
-            <PerformanceBar label="Gaming" value={r.performance.gaming} color="linear-gradient(90deg, #f59e0b, #ef4444)" />
-            <PerformanceBar label="Workstation" value={r.performance.workstation} color="linear-gradient(90deg, #6366f1, #8b5cf6)" />
-            <PerformanceBar label="Daily Use" value={r.performance.daily} color="linear-gradient(90deg, #14b8a6, #06b6d4)" />
-          </div>
+          {/* Cost Breakdown Donut */}
+          <CostDonut result={r} />
 
-          {/* Power */}
-          <div className="flex justify-between items-center text-xs">
-            <span className="text-gray-400 flex items-center gap-1"><Zap className="w-3 h-3 text-amber-400" /> Power</span>
-            <span className="font-bold text-amber-400 font-mono">{r.total_wattage}W</span>
-          </div>
-
-          {/* Price */}
-          <div className="flex justify-between items-center text-xs">
-            <span className="text-gray-400 flex items-center gap-1"><DollarSign className="w-3 h-3 text-emerald-400" /> Price</span>
-            <span className="font-bold text-emerald-400 font-mono">${r.total_price_usd.toLocaleString()}</span>
+          {/* Power + Price row */}
+          <div className="flex gap-2">
+            <div className="flex-1 flex justify-between items-center text-xs">
+              <span className="text-gray-400 flex items-center gap-1"><Zap className="w-3 h-3 text-amber-400" /> Power</span>
+              <span className="font-bold text-amber-400 font-mono">{r.total_wattage}W</span>
+            </div>
+            <div className="w-px" style={{ background: "var(--nx-border)" }} />
+            <div className="flex-1 flex justify-between items-center text-xs">
+              <span className="text-gray-400 flex items-center gap-1"><DollarSign className="w-3 h-3 text-emerald-400" /> Price</span>
+              <span className="font-bold text-emerald-400 font-mono">${r.total_price_usd.toLocaleString()}</span>
+            </div>
           </div>
 
           {/* Compatibility Issues */}

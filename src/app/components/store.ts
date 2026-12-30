@@ -30,6 +30,14 @@ export interface CompatibilityIssue {
   message: string;
 }
 
+export interface ResolvedComponent {
+  id: string;
+  category: string;
+  name: string;
+  brand: string;
+  price_usd: number;
+}
+
 export interface CalculationResult {
   total_price_usd: number;
   total_wattage: number;
@@ -37,6 +45,7 @@ export interface CalculationResult {
   performance: { gaming: number; workstation: number; daily: number };
   big_score: number;
   compatibility_issues: CompatibilityIssue[];
+  resolved_components?: ResolvedComponent[];
 }
 
 export interface NexusStore {
