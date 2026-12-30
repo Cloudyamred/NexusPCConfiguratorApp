@@ -119,6 +119,9 @@ export function getNodePorts(category: string, subType?: string): PortDef[] {
         { id: "case-mobo", label: "Mobo", type: "mandatory", side: "left" },
         { id: "case-fan-port", label: "Fan", type: "accessory", side: "right" },
         { id: "case-rgb-port", label: "RGB", type: "accessory", side: "right" },
+        { id: "case-acc1", label: "Acc 1", type: "accessory", side: "right" },
+        { id: "case-acc2", label: "Acc 2", type: "accessory", side: "right" },
+        { id: "case-acc3", label: "Acc 3", type: "accessory", side: "right" },
       );
       break;
     case "cpu_cooler":
@@ -132,6 +135,12 @@ export function getNodePorts(category: string, subType?: string): PortDef[] {
       break;
     case "monitor":
       ports.push({ id: "monitor-gpu", label: "GPU", type: "accessory", side: "right" });
+      break;
+    case "keyboard":
+      ports.push({ id: "kb-case", label: "Case", type: "accessory", side: "left" });
+      break;
+    case "mouse":
+      ports.push({ id: "mouse-case", label: "Case", type: "accessory", side: "left" });
       break;
     case "router":
       ports.push(

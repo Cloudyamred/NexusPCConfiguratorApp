@@ -661,8 +661,8 @@ export function SandboxPage() {
         psu: { x: cx + 340, y: cy + 130 },
         cpu_cooler: { x: cx - 640, y: cy - 140 },
         case_fan: { x: cx + 640, y: cy - 70 },
-        keyboard: { x: cx + 340, y: cy + 320 },
-        mouse: { x: cx + 640, y: cy + 320 },
+        keyboard: { x: cx + 640, y: cy + 130 },
+        mouse: { x: cx + 640, y: cy + 270 },
         monitor: { x: cx - 640, y: cy + 160 },
       };
 
@@ -712,6 +712,9 @@ export function SandboxPage() {
           { src: "case_fan", srcP: "fan-case", tgt: "case", tgtP: "case-fan-port" },
         ] : []),
         { src: "monitor", srcP: "monitor-gpu", tgt: "gpu", tgtP: "gpu-monitor" },
+        // Accessories → Case (via USB accessory ports)
+        { src: "keyboard", srcP: "kb-case", tgt: "case", tgtP: "case-acc1" },
+        { src: "mouse", srcP: "mouse-case", tgt: "case", tgtP: "case-acc2" },
       ];
 
       const newEdges: EdgeState[] = [];

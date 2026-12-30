@@ -882,7 +882,7 @@ export const catalogComponents = [
       height_mm: 37,
       tdp_rating_watts: 65,
       fan_size_mm: 92,
-      supported_sockets: ["LGA1700"],
+      supported_sockets: ["LGA1700", "LGA1851"],
       noise_dba: 23.6
     },
     tags: ["compact", "daily"]
@@ -898,7 +898,7 @@ export const catalogComponents = [
       height_mm: 165,
       tdp_rating_watts: 250,
       fan_size_mm: 150,
-      supported_sockets: ["LGA1700", "AM4", "AM5"],
+      supported_sockets: ["LGA1700", "LGA1851", "AM4", "AM5"],
       noise_dba: 24.6
     },
     tags: ["gaming", "workstation", "high-end"]
@@ -915,7 +915,7 @@ export const catalogComponents = [
       height_mm: 53,
       tdp_rating_watts: 350,
       fan_size_mm: 120,
-      supported_sockets: ["LGA1700", "AM4", "AM5"],
+      supported_sockets: ["LGA1700", "LGA1851", "AM4", "AM5"],
       noise_dba: 22.5
     },
     tags: ["gaming", "workstation", "high-end"]
@@ -931,7 +931,7 @@ export const catalogComponents = [
       height_mm: 158,
       tdp_rating_watts: 150,
       fan_size_mm: 120,
-      supported_sockets: ["LGA1700", "AM4", "AM5"],
+      supported_sockets: ["LGA1700", "LGA1851", "AM4", "AM5"],
       noise_dba: 26
     },
     tags: ["daily", "mid-range"]
@@ -1170,7 +1170,119 @@ export const catalogComponents = [
       tdp_watts: 10
     },
     tags: ["daily", "budget"]
-  }
+  },
+
+  // ════════════════════════════════════════════════════════════
+  // ══ EXPANDED CATALOG — LGA1851 / AM4 / AM5 / LGA1700 ════
+  // ════════════════════════════════════════════════════════════
+
+  // ── CPUs (LGA1851 — Arrow Lake) ────────────────────────────
+  { id: "cpu-intel-ultra9-285k", category: "cpu", name: "Intel Core Ultra 9 285K", brand: "Intel", price_usd: 589, specs: { socket: "LGA1851", cores: 24, threads: 24, base_clock_ghz: 3.7, boost_clock_ghz: 5.7, tdp_watts: 125, max_tdp_watts: 250, has_igpu: true, igpu_name: "Intel Graphics", memory_type: "DDR5", pcie_gen: 5 }, tags: ["gaming", "workstation", "high-end"] },
+  { id: "cpu-intel-ultra7-265k", category: "cpu", name: "Intel Core Ultra 7 265K", brand: "Intel", price_usd: 394, specs: { socket: "LGA1851", cores: 20, threads: 20, base_clock_ghz: 3.9, boost_clock_ghz: 5.5, tdp_watts: 125, max_tdp_watts: 250, has_igpu: true, igpu_name: "Intel Graphics", memory_type: "DDR5", pcie_gen: 5 }, tags: ["gaming", "workstation", "high-end"] },
+  { id: "cpu-intel-ultra5-245k", category: "cpu", name: "Intel Core Ultra 5 245K", brand: "Intel", price_usd: 309, specs: { socket: "LGA1851", cores: 14, threads: 14, base_clock_ghz: 4.2, boost_clock_ghz: 5.2, tdp_watts: 125, max_tdp_watts: 159, has_igpu: true, igpu_name: "Intel Graphics", memory_type: "DDR5", pcie_gen: 5 }, tags: ["gaming", "daily", "mid-range"] },
+
+  // ── CPUs (more AM4) ────────────────────────────────────────
+  { id: "cpu-amd-r7-5800x", category: "cpu", name: "AMD Ryzen 7 5800X", brand: "AMD", price_usd: 199, specs: { socket: "AM4", cores: 8, threads: 16, base_clock_ghz: 3.8, boost_clock_ghz: 4.7, tdp_watts: 105, max_tdp_watts: 142, has_igpu: false, igpu_name: null, memory_type: "DDR4", pcie_gen: 4 }, tags: ["gaming", "workstation", "mid-range"] },
+  { id: "cpu-amd-r9-5900x", category: "cpu", name: "AMD Ryzen 9 5900X", brand: "AMD", price_usd: 299, specs: { socket: "AM4", cores: 12, threads: 24, base_clock_ghz: 3.7, boost_clock_ghz: 4.8, tdp_watts: 105, max_tdp_watts: 142, has_igpu: false, igpu_name: null, memory_type: "DDR4", pcie_gen: 4 }, tags: ["workstation", "gaming", "high-end"] },
+
+  // ── CPUs (more AM5) ────────────────────────────────────────
+  { id: "cpu-amd-r7-7700x", category: "cpu", name: "AMD Ryzen 7 7700X", brand: "AMD", price_usd: 299, specs: { socket: "AM5", cores: 8, threads: 16, base_clock_ghz: 4.5, boost_clock_ghz: 5.4, tdp_watts: 105, max_tdp_watts: 142, has_igpu: true, igpu_name: "AMD Radeon Graphics", memory_type: "DDR5", pcie_gen: 5 }, tags: ["gaming", "workstation", "mid-range"] },
+  { id: "cpu-amd-r9-7900x", category: "cpu", name: "AMD Ryzen 9 7900X", brand: "AMD", price_usd: 399, specs: { socket: "AM5", cores: 12, threads: 24, base_clock_ghz: 4.7, boost_clock_ghz: 5.6, tdp_watts: 170, max_tdp_watts: 230, has_igpu: true, igpu_name: "AMD Radeon Graphics", memory_type: "DDR5", pcie_gen: 5 }, tags: ["workstation", "gaming", "high-end"] },
+
+  // ── CPUs (more LGA1700) ────────────────────────────────────
+  { id: "cpu-intel-i5-12400", category: "cpu", name: "Intel Core i5-12400", brand: "Intel", price_usd: 149, specs: { socket: "LGA1700", cores: 6, threads: 12, base_clock_ghz: 2.5, boost_clock_ghz: 4.4, tdp_watts: 65, max_tdp_watts: 117, has_igpu: true, igpu_name: "Intel UHD 730", memory_type: "DDR5", pcie_gen: 5 }, tags: ["daily", "budget"] },
+  { id: "cpu-intel-i3-14100", category: "cpu", name: "Intel Core i3-14100", brand: "Intel", price_usd: 109, specs: { socket: "LGA1700", cores: 4, threads: 8, base_clock_ghz: 3.5, boost_clock_ghz: 4.7, tdp_watts: 60, max_tdp_watts: 89, has_igpu: true, igpu_name: "Intel UHD 730", memory_type: "DDR5", pcie_gen: 5 }, tags: ["daily", "budget"] },
+
+  // ── Motherboards (LGA1851 — Z890 / B860) ──────────────────
+  { id: "mobo-asus-rog-z890-atx", category: "motherboard", name: "ASUS ROG Strix Z890-F Gaming WiFi", brand: "ASUS", price_usd: 399, specs: { socket: "LGA1851", form_factor: "ATX", chipset: "Z890", ram_slots: 4, max_ram_gb: 192, memory_type: "DDR5", m2_slots: 4, pcie_x16_slots: 2, pcie_gen: 5, usb_ports: 12, has_wifi: true, has_bluetooth: true, audio_codec: "ALC4082" }, tags: ["gaming", "workstation", "high-end"] },
+  { id: "mobo-msi-mag-z890-atx", category: "motherboard", name: "MSI MAG Z890 TOMAHAWK WiFi", brand: "MSI", price_usd: 289, specs: { socket: "LGA1851", form_factor: "ATX", chipset: "Z890", ram_slots: 4, max_ram_gb: 192, memory_type: "DDR5", m2_slots: 4, pcie_x16_slots: 2, pcie_gen: 5, usb_ports: 10, has_wifi: true, has_bluetooth: true, audio_codec: "ALC4080" }, tags: ["gaming", "daily", "mid-range"] },
+  { id: "mobo-gigabyte-b860-matx", category: "motherboard", name: "Gigabyte B860M AORUS Elite WiFi", brand: "Gigabyte", price_usd: 179, specs: { socket: "LGA1851", form_factor: "M-ATX", chipset: "B860", ram_slots: 2, max_ram_gb: 96, memory_type: "DDR5", m2_slots: 2, pcie_x16_slots: 1, pcie_gen: 5, usb_ports: 7, has_wifi: true, has_bluetooth: true, audio_codec: "ALC897" }, tags: ["daily", "budget"] },
+  { id: "mobo-asrock-b860-atx", category: "motherboard", name: "ASRock B860 Pro RS WiFi", brand: "ASRock", price_usd: 169, specs: { socket: "LGA1851", form_factor: "ATX", chipset: "B860", ram_slots: 4, max_ram_gb: 192, memory_type: "DDR5", m2_slots: 3, pcie_x16_slots: 2, pcie_gen: 4, usb_ports: 8, has_wifi: true, has_bluetooth: true, audio_codec: "ALC897" }, tags: ["daily", "mid-range"] },
+
+  // ── Motherboards (more AM5) ────────────────────────────────
+  { id: "mobo-gigabyte-x670e-atx", category: "motherboard", name: "Gigabyte X670E AORUS Master", brand: "Gigabyte", price_usd: 479, specs: { socket: "AM5", form_factor: "ATX", chipset: "X670E", ram_slots: 4, max_ram_gb: 128, memory_type: "DDR5", m2_slots: 4, pcie_x16_slots: 2, pcie_gen: 5, usb_ports: 11, has_wifi: true, has_bluetooth: true, audio_codec: "ALC1220" }, tags: ["workstation", "gaming", "high-end"] },
+  { id: "mobo-asrock-b650-atx", category: "motherboard", name: "ASRock B650 LiveMixer WiFi", brand: "ASRock", price_usd: 169, specs: { socket: "AM5", form_factor: "ATX", chipset: "B650", ram_slots: 4, max_ram_gb: 128, memory_type: "DDR5", m2_slots: 3, pcie_x16_slots: 2, pcie_gen: 4, usb_ports: 8, has_wifi: true, has_bluetooth: true, audio_codec: "ALC897" }, tags: ["daily", "mid-range"] },
+
+  // ── Motherboards (more AM4) ────────────────────────────────
+  { id: "mobo-msi-b450m-matx", category: "motherboard", name: "MSI B450M MORTAR MAX", brand: "MSI", price_usd: 89, specs: { socket: "AM4", form_factor: "M-ATX", chipset: "B450", ram_slots: 4, max_ram_gb: 64, memory_type: "DDR4", m2_slots: 1, pcie_x16_slots: 1, pcie_gen: 3, usb_ports: 6, has_wifi: false, has_bluetooth: false, audio_codec: "ALC892" }, tags: ["daily", "budget"] },
+  { id: "mobo-gigabyte-x570-atx", category: "motherboard", name: "Gigabyte X570 AORUS Elite WiFi", brand: "Gigabyte", price_usd: 209, specs: { socket: "AM4", form_factor: "ATX", chipset: "X570", ram_slots: 4, max_ram_gb: 128, memory_type: "DDR4", m2_slots: 2, pcie_x16_slots: 2, pcie_gen: 4, usb_ports: 8, has_wifi: true, has_bluetooth: true, audio_codec: "ALC1200" }, tags: ["gaming", "mid-range"] },
+
+  // ── GPUs (expanded) ────────────────────────────────────────
+  { id: "gpu-nvidia-rtx4070", category: "gpu", name: "NVIDIA GeForce RTX 4070", brand: "NVIDIA", price_usd: 549, specs: { vram_gb: 12, vram_type: "GDDR6X", tdp_watts: 200, length_mm: 270, thickness_slots: 2.5, recommended_psu_watts: 650, pcie_gen: 4, fan_count: 2, gpu_size_class: "two_fan", base_clock_mhz: 1920, boost_clock_mhz: 2475 }, tags: ["gaming", "mid-range"] },
+  { id: "gpu-nvidia-rtx4070ti-super", category: "gpu", name: "NVIDIA GeForce RTX 4070 Ti Super", brand: "NVIDIA", price_usd: 799, specs: { vram_gb: 16, vram_type: "GDDR6X", tdp_watts: 285, length_mm: 310, thickness_slots: 2.5, recommended_psu_watts: 700, pcie_gen: 4, fan_count: 3, gpu_size_class: "three_fan", base_clock_mhz: 1980, boost_clock_mhz: 2610 }, tags: ["gaming", "workstation", "high-end"] },
+  { id: "gpu-amd-rx7800xt", category: "gpu", name: "AMD Radeon RX 7800 XT", brand: "AMD", price_usd: 499, specs: { vram_gb: 16, vram_type: "GDDR6", tdp_watts: 263, length_mm: 276, thickness_slots: 2.5, recommended_psu_watts: 700, pcie_gen: 4, fan_count: 2, gpu_size_class: "two_fan", base_clock_mhz: 1295, boost_clock_mhz: 2430 }, tags: ["gaming", "mid-range"] },
+  { id: "gpu-amd-rx7600", category: "gpu", name: "AMD Radeon RX 7600", brand: "AMD", price_usd: 269, specs: { vram_gb: 8, vram_type: "GDDR6", tdp_watts: 165, length_mm: 241, thickness_slots: 2, recommended_psu_watts: 550, pcie_gen: 4, fan_count: 2, gpu_size_class: "two_fan", base_clock_mhz: 1720, boost_clock_mhz: 2655 }, tags: ["gaming", "daily", "budget"] },
+  { id: "gpu-nvidia-rtx4060ti", category: "gpu", name: "NVIDIA GeForce RTX 4060 Ti", brand: "NVIDIA", price_usd: 399, specs: { vram_gb: 8, vram_type: "GDDR6", tdp_watts: 160, length_mm: 265, thickness_slots: 2, recommended_psu_watts: 550, pcie_gen: 4, fan_count: 2, gpu_size_class: "two_fan", base_clock_mhz: 2310, boost_clock_mhz: 2535 }, tags: ["gaming", "mid-range"] },
+  { id: "gpu-nvidia-rtx3060-lp", category: "gpu", name: "MSI GeForce RTX 3060 LP", brand: "MSI", price_usd: 249, specs: { vram_gb: 12, vram_type: "GDDR6", tdp_watts: 170, length_mm: 180, thickness_slots: 1, recommended_psu_watts: 550, pcie_gen: 4, fan_count: 1, gpu_size_class: "low_profile", base_clock_mhz: 1320, boost_clock_mhz: 1777 }, tags: ["compact", "daily"] },
+  { id: "gpu-amd-rx6600", category: "gpu", name: "AMD Radeon RX 6600", brand: "AMD", price_usd: 199, specs: { vram_gb: 8, vram_type: "GDDR6", tdp_watts: 132, length_mm: 237, thickness_slots: 2, recommended_psu_watts: 500, pcie_gen: 4, fan_count: 2, gpu_size_class: "two_fan", base_clock_mhz: 1626, boost_clock_mhz: 2491 }, tags: ["gaming", "daily", "budget"] },
+
+  // ── RAM (expanded DDR4) ────────────────────────────────────
+  { id: "ram-corsair-ddr4-32gb-3600", category: "ram", name: "Corsair Vengeance LPX DDR4-3600 32GB (2x16GB)", brand: "Corsair", price_usd: 59, specs: { type: "DDR4", capacity_gb: 32, sticks: 2, speed_mhz: 3600, latency: "CL18", voltage: 1.35, height_mm: 34 }, tags: ["gaming", "daily", "mid-range"] },
+  { id: "ram-gskill-ddr4-64gb-rgb", category: "ram", name: "G.Skill Trident Z RGB DDR4-3200 64GB (4x16GB)", brand: "G.Skill", price_usd: 119, specs: { type: "DDR4", capacity_gb: 64, sticks: 4, speed_mhz: 3200, latency: "CL16", voltage: 1.35, height_mm: 44 }, tags: ["workstation", "high-end"] },
+  { id: "ram-kingston-ddr4-8gb", category: "ram", name: "Kingston FURY Beast DDR4-3200 8GB (1x8GB)", brand: "Kingston", price_usd: 19, specs: { type: "DDR4", capacity_gb: 8, sticks: 1, speed_mhz: 3200, latency: "CL16", voltage: 1.35, height_mm: 34 }, tags: ["daily", "budget"] },
+  { id: "ram-teamgroup-ddr4-16gb-3600", category: "ram", name: "TeamGroup T-Force Vulcan Z DDR4-3600 16GB (2x8GB)", brand: "TeamGroup", price_usd: 35, specs: { type: "DDR4", capacity_gb: 16, sticks: 2, speed_mhz: 3600, latency: "CL18", voltage: 1.35, height_mm: 32 }, tags: ["gaming", "daily", "budget"] },
+
+  // ── RAM (expanded DDR5) ────────────────────────────────────
+  { id: "ram-corsair-ddr5-32gb-5200", category: "ram", name: "Corsair Vengeance DDR5-5200 32GB (2x16GB)", brand: "Corsair", price_usd: 89, specs: { type: "DDR5", capacity_gb: 32, sticks: 2, speed_mhz: 5200, latency: "CL40", voltage: 1.1, height_mm: 34 }, tags: ["daily", "mid-range"] },
+  { id: "ram-gskill-ddr5-48gb", category: "ram", name: "G.Skill Trident Z5 Neo DDR5-6000 48GB (2x24GB)", brand: "G.Skill", price_usd: 149, specs: { type: "DDR5", capacity_gb: 48, sticks: 2, speed_mhz: 6000, latency: "CL30", voltage: 1.35, height_mm: 42 }, tags: ["gaming", "workstation", "mid-range"] },
+  { id: "ram-kingston-ddr5-16gb-4800", category: "ram", name: "Kingston FURY Beast DDR5-4800 16GB (2x8GB)", brand: "Kingston", price_usd: 49, specs: { type: "DDR5", capacity_gb: 16, sticks: 2, speed_mhz: 4800, latency: "CL38", voltage: 1.1, height_mm: 34 }, tags: ["daily", "budget"] },
+
+  // ── Storage (expanded) ─────────────────────────────────────
+  { id: "storage-samsung-970evo-1tb", category: "storage", name: "Samsung 970 EVO Plus 1TB NVMe", brand: "Samsung", price_usd: 69, specs: { type: "NVMe", interface: "M.2 PCIe 3.0", capacity_gb: 1000, read_speed_mbps: 3500, write_speed_mbps: 3300, form_factor: "M.2 2280" }, tags: ["daily", "mid-range"] },
+  { id: "storage-wd-sn580-2tb", category: "storage", name: "WD Blue SN580 2TB NVMe", brand: "Western Digital", price_usd: 129, specs: { type: "NVMe", interface: "M.2 PCIe 4.0", capacity_gb: 2000, read_speed_mbps: 4150, write_speed_mbps: 4150, form_factor: "M.2 2280" }, tags: ["daily", "mid-range"] },
+  { id: "storage-kingston-nv2-1tb", category: "storage", name: "Kingston NV2 1TB NVMe", brand: "Kingston", price_usd: 49, specs: { type: "NVMe", interface: "M.2 PCIe 4.0", capacity_gb: 1000, read_speed_mbps: 3500, write_speed_mbps: 2100, form_factor: "M.2 2280" }, tags: ["daily", "budget"] },
+  { id: "storage-crucial-t500-2tb", category: "storage", name: "Crucial T500 2TB NVMe PCIe 5.0", brand: "Crucial", price_usd: 189, specs: { type: "NVMe", interface: "M.2 PCIe 5.0", capacity_gb: 2000, read_speed_mbps: 7400, write_speed_mbps: 7000, form_factor: "M.2 2280" }, tags: ["gaming", "workstation", "high-end"] },
+  { id: "storage-samsung-870evo-1tb", category: "storage", name: "Samsung 870 EVO 1TB SATA SSD", brand: "Samsung", price_usd: 59, specs: { type: "SATA SSD", interface: "SATA III", capacity_gb: 1000, read_speed_mbps: 560, write_speed_mbps: 530, form_factor: "2.5\"" }, tags: ["daily", "budget"] },
+
+  // ── PSUs (expanded) ────────────────────────────────────────
+  { id: "psu-seasonic-focus-850-atx", category: "psu", name: "Seasonic Focus GX-850", brand: "Seasonic", price_usd: 139, specs: { form_factor: "ATX", wattage: 850, efficiency_rating: "80+ Gold", modular: "Full", fan_size_mm: 120, depth_mm: 140 }, tags: ["gaming", "mid-range"] },
+  { id: "psu-corsair-rm650-atx", category: "psu", name: "Corsair RM650", brand: "Corsair", price_usd: 89, specs: { form_factor: "ATX", wattage: 650, efficiency_rating: "80+ Gold", modular: "Full", fan_size_mm: 120, depth_mm: 150 }, tags: ["daily", "mid-range"] },
+  { id: "psu-evga-550-atx", category: "psu", name: "EVGA SuperNOVA 550 G6", brand: "EVGA", price_usd: 69, specs: { form_factor: "ATX", wattage: 550, efficiency_rating: "80+ Gold", modular: "Full", fan_size_mm: 120, depth_mm: 140 }, tags: ["daily", "budget"] },
+  { id: "psu-corsair-sf600-sfx", category: "psu", name: "Corsair SF600 Platinum", brand: "Corsair", price_usd: 139, specs: { form_factor: "SFX", wattage: 600, efficiency_rating: "80+ Platinum", modular: "Full", fan_size_mm: 92, depth_mm: 100 }, tags: ["compact", "daily"] },
+  { id: "psu-bequiet-dp12-1000-atx", category: "psu", name: "be quiet! Dark Power 12 1000W", brand: "be quiet!", price_usd: 229, specs: { form_factor: "ATX", wattage: 1000, efficiency_rating: "80+ Titanium", modular: "Full", fan_size_mm: 135, depth_mm: 170 }, tags: ["workstation", "high-end"] },
+  { id: "psu-thermaltake-600-atx", category: "psu", name: "Thermaltake Smart 600W", brand: "Thermaltake", price_usd: 49, specs: { form_factor: "ATX", wattage: 600, efficiency_rating: "80+ White", modular: "Non", fan_size_mm: 120, depth_mm: 140 }, tags: ["daily", "budget"] },
+
+  // ── PC Cases (expanded) ────────────────────────────────────
+  { id: "case-fractal-define7", category: "case", name: "Fractal Design Define 7", brand: "Fractal Design", price_usd: 159, specs: { supported_mobo_form_factors: ["E-ATX", "ATX", "M-ATX", "Mini ITX"], supported_psu_form_factors: ["ATX"], max_gpu_length_mm: 491, max_cooler_height_mm: 185, max_fan_slots: 9, drive_bays_35: 6, drive_bays_25: 2, dimensions_mm: { l: 547, w: 240, h: 475 } }, tags: ["workstation", "daily", "mid-range"] },
+  { id: "case-corsair-4000d", category: "case", name: "Corsair 4000D Airflow", brand: "Corsair", price_usd: 104, specs: { supported_mobo_form_factors: ["ATX", "M-ATX", "Mini ITX"], supported_psu_form_factors: ["ATX"], max_gpu_length_mm: 360, max_cooler_height_mm: 170, max_fan_slots: 6, drive_bays_35: 2, drive_bays_25: 2, dimensions_mm: { l: 453, w: 230, h: 466 } }, tags: ["gaming", "daily", "mid-range"] },
+  { id: "case-phanteks-p400a", category: "case", name: "Phanteks Eclipse P400A", brand: "Phanteks", price_usd: 89, specs: { supported_mobo_form_factors: ["ATX", "M-ATX", "Mini ITX"], supported_psu_form_factors: ["ATX"], max_gpu_length_mm: 420, max_cooler_height_mm: 160, max_fan_slots: 6, drive_bays_35: 2, drive_bays_25: 2, dimensions_mm: { l: 465, w: 210, h: 470 } }, tags: ["gaming", "daily", "budget"] },
+  { id: "case-ssupd-meshlicious", category: "case", name: "SSUPD Meshlicious", brand: "SSUPD", price_usd: 129, specs: { supported_mobo_form_factors: ["Mini ITX"], supported_psu_form_factors: ["SFX"], max_gpu_length_mm: 336, max_cooler_height_mm: 70, max_fan_slots: 3, drive_bays_35: 0, drive_bays_25: 1, dimensions_mm: { l: 400, w: 166, h: 245 } }, tags: ["compact", "gaming"] },
+  { id: "case-thermaltake-tower200", category: "case", name: "Thermaltake The Tower 200", brand: "Thermaltake", price_usd: 109, specs: { supported_mobo_form_factors: ["Mini ITX", "M-ATX"], supported_psu_form_factors: ["ATX", "SFX"], max_gpu_length_mm: 380, max_cooler_height_mm: 180, max_fan_slots: 4, drive_bays_35: 2, drive_bays_25: 2, dimensions_mm: { l: 380, w: 290, h: 510 } }, tags: ["compact", "gaming", "mid-range"] },
+
+  // ── CPU Coolers (expanded) ─────────────────────────────────
+  { id: "cooler-bequiet-drp4", category: "cpu_cooler", name: "be quiet! Dark Rock Pro 4", brand: "be quiet!", price_usd: 89, specs: { type: "tower", height_mm: 163, tdp_rating_watts: 250, fan_size_mm: 135, supported_sockets: ["LGA1700", "LGA1851", "AM4", "AM5"], noise_dba: 24.3 }, tags: ["gaming", "workstation", "mid-range"] },
+  { id: "cooler-noctua-nhl12s", category: "cpu_cooler", name: "Noctua NH-L12S", brand: "Noctua", price_usd: 59, specs: { type: "low_profile", height_mm: 70, tdp_rating_watts: 95, fan_size_mm: 120, supported_sockets: ["LGA1700", "LGA1851", "AM4", "AM5"], noise_dba: 23.9 }, tags: ["compact", "daily"] },
+  { id: "cooler-arctic-lf2-240", category: "cpu_cooler", name: "Arctic Liquid Freezer II 240", brand: "Arctic", price_usd: 89, specs: { type: "aio", radiator_size_mm: 240, height_mm: 53, tdp_rating_watts: 300, fan_size_mm: 120, supported_sockets: ["LGA1700", "LGA1851", "AM4", "AM5"], noise_dba: 22.5 }, tags: ["gaming", "mid-range"] },
+  { id: "cooler-deepcool-ak620", category: "cpu_cooler", name: "DeepCool AK620", brand: "DeepCool", price_usd: 64, specs: { type: "tower", height_mm: 160, tdp_rating_watts: 260, fan_size_mm: 120, supported_sockets: ["LGA1700", "LGA1851", "AM4", "AM5"], noise_dba: 28 }, tags: ["gaming", "daily", "mid-range"] },
+  { id: "cooler-thermalright-pa120", category: "cpu_cooler", name: "Thermalright Peerless Assassin 120", brand: "Thermalright", price_usd: 35, specs: { type: "tower", height_mm: 155, tdp_rating_watts: 200, fan_size_mm: 120, supported_sockets: ["LGA1700", "LGA1851", "AM4", "AM5"], noise_dba: 25.6 }, tags: ["daily", "budget"] },
+
+  // ── Case Fans (expanded) ───────────────────────────────────
+  { id: "fan-corsair-ll120-3pack", category: "case_fan", name: "Corsair LL120 RGB (3-pack)", brand: "Corsair", price_usd: 79, specs: { size_mm: 120, rpm_max: 1500, airflow_cfm: 43.3, noise_dba: 24.8, quantity: 3, tdp_watts: 1.7 }, tags: ["gaming"] },
+  { id: "fan-bequiet-sw4-140", category: "case_fan", name: "be quiet! Silent Wings 4 140mm", brand: "be quiet!", price_usd: 29, specs: { size_mm: 140, rpm_max: 1100, airflow_cfm: 78.4, noise_dba: 14.3, tdp_watts: 1.0 }, tags: ["workstation", "daily"] },
+  { id: "fan-lianli-unifan-3pack", category: "case_fan", name: "Lian Li UNI FAN SL120 V2 (3-pack)", brand: "Lian Li", price_usd: 84, specs: { size_mm: 120, rpm_max: 1900, airflow_cfm: 58.5, noise_dba: 28, quantity: 3, tdp_watts: 1.4 }, tags: ["gaming"] },
+  { id: "fan-arctic-p14-3pack", category: "case_fan", name: "Arctic P14 PWM PST (3-pack)", brand: "Arctic", price_usd: 24, specs: { size_mm: 140, rpm_max: 1700, airflow_cfm: 72.8, noise_dba: 22.5, quantity: 3, tdp_watts: 1.1 }, tags: ["daily", "budget"] },
+
+  // ── RGB (expanded) ─────────────────────────────────────────
+  { id: "rgb-phanteks-neon", category: "rgb", name: "Phanteks NEON Digital RGB Strip", brand: "Phanteks", price_usd: 35, specs: { led_count: 20, length_mm: 400, software: "Phanteks", connector: "ARGB", tdp_watts: 3 }, tags: ["gaming"] },
+  { id: "rgb-deepcool-cf120-3pack", category: "rgb", name: "DeepCool CF120 RGB Fan (3-pack)", brand: "DeepCool", price_usd: 39, specs: { led_count: 36, length_mm: 120, software: "DeepCool", connector: "ARGB", tdp_watts: 4.5 }, tags: ["gaming", "budget"] },
+
+  // ── Monitors (expanded) ────────────────────────────────────
+  { id: "monitor-samsung-g7-32", category: "monitor", name: "Samsung Odyssey G7 32\" QHD 240Hz", brand: "Samsung", price_usd: 599, specs: { size_inches: 32, resolution: "2560x1440", panel_type: "VA", refresh_rate_hz: 240, response_time_ms: 1, hdr: "HDR600", adaptive_sync: "G-Sync Compatible" }, tags: ["gaming", "high-end"] },
+  { id: "monitor-asus-vg249q", category: "monitor", name: "ASUS VG249Q1A 24\" FHD 165Hz", brand: "ASUS", price_usd: 159, specs: { size_inches: 24, resolution: "1920x1080", panel_type: "IPS", refresh_rate_hz: 165, response_time_ms: 1, hdr: "None", adaptive_sync: "FreeSync" }, tags: ["gaming", "daily", "budget"] },
+  { id: "monitor-lg-27uk850", category: "monitor", name: "LG 27UK850-W 27\" 4K IPS", brand: "LG", price_usd: 399, specs: { size_inches: 27, resolution: "3840x2160", panel_type: "IPS", refresh_rate_hz: 60, response_time_ms: 5, hdr: "HDR400", adaptive_sync: "FreeSync" }, tags: ["workstation", "daily"] },
+
+  // ── Keyboards (expanded) ───────────────────────────────────
+  { id: "kb-razer-huntsman-v2", category: "keyboard", name: "Razer Huntsman V2", brand: "Razer", price_usd: 189, specs: { type: "Mechanical", switch: "Razer Optical Red", layout: "Full-size", connectivity: "USB-C", rgb: true }, tags: ["gaming"] },
+  { id: "kb-logitech-g915", category: "keyboard", name: "Logitech G915 TKL", brand: "Logitech", price_usd: 229, specs: { type: "Mechanical", switch: "GL Low Profile Tactile", layout: "TKL", connectivity: "Wireless / USB-C", rgb: true }, tags: ["gaming", "daily"] },
+  { id: "kb-rk-rk68", category: "keyboard", name: "Royal Kludge RK68", brand: "Royal Kludge", price_usd: 59, specs: { type: "Mechanical", switch: "RK Brown", layout: "65%", connectivity: "USB-C / Bluetooth", rgb: true }, tags: ["daily", "budget"] },
+
+  // ── Mice (expanded) ────────────────────────────────────────
+  { id: "mouse-razer-dav3", category: "mouse", name: "Razer DeathAdder V3", brand: "Razer", price_usd: 89, specs: { dpi_max: 30000, weight_g: 59, sensor: "Focus Pro 30K", connectivity: "Wireless", buttons: 5 }, tags: ["gaming"] },
+  { id: "mouse-logitech-g502x", category: "mouse", name: "Logitech G502 X Plus", brand: "Logitech", price_usd: 159, specs: { dpi_max: 25600, weight_g: 106, sensor: "HERO 25K", connectivity: "Wireless", buttons: 13 }, tags: ["gaming", "workstation"] },
+  { id: "mouse-steelseries-aerox3", category: "mouse", name: "SteelSeries Aerox 3 Wireless", brand: "SteelSeries", price_usd: 79, specs: { dpi_max: 18000, weight_g: 68, sensor: "TrueMove Air", connectivity: "Wireless / Bluetooth", buttons: 6 }, tags: ["gaming", "daily"] },
+
+  // ── Routers (expanded) ─────────────────────────────────────
+  { id: "router-asus-ax88u", category: "router", name: "ASUS RT-AX88U Pro", brand: "ASUS", price_usd: 329, specs: { wifi_standard: "WiFi 6", max_speed_mbps: 6000, frequency_bands: ["2.4GHz", "5GHz"], ethernet_ports: 8, usb_ports: 2, range_sqft: 4000, tdp_watts: 18 }, tags: ["gaming", "high-end"] }
 ];
 
 // ─────────────────────────────────────────────────────────────
@@ -1569,7 +1681,10 @@ export const nodeConnectionMap = {
     ports: [
       { id: "case-mobo", label: "Mobo", type: "mandatory", side: "left" },
       { id: "case-fan-port", label: "Fan", type: "accessory", side: "right" },
-      { id: "case-rgb-port", label: "RGB", type: "accessory", side: "right" }
+      { id: "case-rgb-port", label: "RGB", type: "accessory", side: "right" },
+      { id: "case-acc1", label: "Acc 1", type: "accessory", side: "right" },
+      { id: "case-acc2", label: "Acc 2", type: "accessory", side: "right" },
+      { id: "case-acc3", label: "Acc 3", type: "accessory", side: "right" }
     ]
   },
   cpu_cooler: {
@@ -1593,10 +1708,14 @@ export const nodeConnectionMap = {
     ]
   },
   keyboard: {
-    ports: []
+    ports: [
+      { id: "kb-case", label: "Case", type: "accessory", side: "left" }
+    ]
   },
   mouse: {
-    ports: []
+    ports: [
+      { id: "mouse-case", label: "Case", type: "accessory", side: "left" }
+    ]
   },
   router: {
     ports: [
@@ -1626,6 +1745,8 @@ export const nodeConnectionMap = {
     "cooler-cpu": "cpu-cooler",
     "fan-case": "case-fan-port",
     "rgb-case": "case-rgb-port",
-    "monitor-gpu": "gpu-monitor"
+    "monitor-gpu": "gpu-monitor",
+    "kb-case": "case-acc1",
+    "mouse-case": "case-acc2"
   }
 };
