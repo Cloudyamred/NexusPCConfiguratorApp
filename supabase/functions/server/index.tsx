@@ -869,39 +869,6 @@ app.get("/make-server-6a3a96ed/icecat/search", async (c) => {
       const text = await res.text();
       console.log(`Icecat API error (${res.status}): ${text}`);
 
-      // ── Auto-fallback: on 404 (product not found), try index search ──
-      if (res.status === 404) {
-        const fallbackQuery = [brand, productCode, query].filter(Boolean).join(" ");
-        console.log(`Icecat exact match failed, falling back to index search: "${fallbackQuery}"`);
-        try {
-          const indexUrl = `${ICECAT_BASE}/rest/product-search?q=${encodeURIComponent(fallbackQuery)}&n=8&stype=JSON`;
-          const indexRes = await fetch(indexUrl, { headers: { Authorization: getIcecatAuth() } });
-          if (indexRes.ok) {
-            const indexData = await indexRes.json();
-            const products = (indexData?.products || indexData?.data?.products || []).map((p: any) => ({
-              icecat_id: p?.product_id || p?.ID || "",
-              brand: p?.supplier || p?.Brand || "",
-              productName: p?.short_name || p?.ProductName || p?.name || "",
-              productCode: p?.mpn || p?.ProductCode || "",
-              thumbPic: p?.thumb_pic || p?.ThumbPic || "",
-              highPic: p?.high_pic || p?.HighPic || "",
-              category: p?.catid_name || p?.Category || "",
-            }));
-            if (products.length > 0) {
-              return c.json({
-                status: "ok",
-                data: null,
-                fallback: true,
-                fallbackMessage: `Exact product not found. Showing ${products.length} index results instead.`,
-                indexResults: products,
-              });
-            }
-          }
-        } catch (fbErr) {
-          console.log("Fallback index search also failed:", fbErr);
-        }
-      }
-
       return c.json({
         status: "error",
         message: `Icecat API returned ${res.status}: ${text.substring(0, 500)}`,
@@ -961,35 +928,52 @@ app.get("/make-server-6a3a96ed/icecat/index", async (c) => {
       return c.json({ status: "error", message: "Provide q (search query)" }, 400);
     }
 
-    // Use Icecat's JSON search/suggest endpoint
-    const url = `${ICECAT_BASE}/rest/product-search?q=${encodeURIComponent(query)}&n=${limit}&stype=JSON`;
-    console.log(`Icecat index search: ${url}`);
-
-    const res = await fetch(url, {
-      headers: { Authorization: getIcecatAuth() },
-    });
-
-    if (!res.ok) {
-      const text = await res.text();
-      console.log(`Icecat index error (${res.status}): ${text}`);
-      return c.json({
-        status: "error",
-        message: `Icecat index returned ${res.status}: ${text.substring(0, 500)}`,
-      }, res.status as any);
+    // Open Icecat free tier does NOT support /rest/product-search (returns 500).
+    // Instead, batch-probe the working /api/ endpoint with the query split into
+    // brand + productcode variations.
+    const words = query.trim().split(/\s+/);
+    // Try common brand-first splits: e.g. "Intel Core i9-14900K" → brand=Intel, code=Core i9-14900K
+    const brandGuesses: { brand: string; code: string }[] = [];
+    if (words.length >= 2) {
+      brandGuesses.push({ brand: words[0], code: words.slice(1).join(" ") });
+      if (words.length >= 3) {
+        brandGuesses.push({ brand: words.slice(0, 2).join(" "), code: words.slice(2).join(" ") });
+      }
     }
+    // Also try the whole query as productcode with no brand
+    brandGuesses.push({ brand: "", code: query });
 
-    const data = await res.json();
+    console.log(`Icecat index: probing ${brandGuesses.length} variations for "${query}"`);
 
-    // Parse search results
-    const products = (data?.products || data?.data?.products || []).map((p: any) => ({
-      icecat_id: p?.product_id || p?.ID || "",
-      brand: p?.supplier || p?.Brand || "",
-      productName: p?.short_name || p?.ProductName || p?.name || "",
-      productCode: p?.mpn || p?.ProductCode || "",
-      thumbPic: p?.thumb_pic || p?.ThumbPic || "",
-      highPic: p?.high_pic || p?.HighPic || "",
-      category: p?.catid_name || p?.Category || "",
-    }));
+    const products: any[] = [];
+    for (const guess of brandGuesses) {
+      if (products.length >= limit) break;
+      try {
+        const params = new URLSearchParams({
+          UserName: getIcecatUsername(),
+          lang: "en",
+        });
+        if (guess.brand) params.set("Brand", guess.brand);
+        params.set("ProductCode", guess.code);
+        const probeUrl = `${ICECAT_BASE}/api/?${params.toString()}`;
+        const res = await fetch(probeUrl, { headers: { Authorization: getIcecatAuth() } });
+        if (res.ok) {
+          const data = await res.json();
+          const gi = data?.data?.GeneralInfo || {};
+          if (gi?.ProductName || gi?.ProductPicture?.HighPic) {
+            products.push({
+              icecat_id: data?.data?.IcecatId || "",
+              brand: gi?.BrandInfo?.BrandName || guess.brand,
+              productName: gi?.ProductName || gi?.Title || "",
+              productCode: gi?.ProductCode || guess.code,
+              thumbPic: gi?.ProductPicture?.ThumbPic || "",
+              highPic: gi?.ProductPicture?.HighPic || "",
+              category: gi?.Category?.Name?.Value || "",
+            });
+          }
+        }
+      } catch (_) { /* skip failed probes */ }
+    }
 
     return c.json({ status: "ok", count: products.length, data: products });
   } catch (error) {
