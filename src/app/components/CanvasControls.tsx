@@ -186,12 +186,15 @@ export const CanvasControls = memo(function CanvasControls({
               ["F", "Fit to View"],
               ["T", "Tidy Layout"],
               ["D", "Toggle Dashboard"],
-              ["+ / -", "Zoom In / Out"],
+              ["+/-", "Zoom In / Out"],
               ["Ctrl+0", "Reset Zoom"],
               ["?", "Toggle Shortcuts"],
-              ["Esc", "Close Menu"],
+              ["Esc", "Close / Deselect"],
               ["Scroll", "Zoom at Cursor"],
               ["Drag", "Pan Canvas"],
+              ["Shift+Drag", "Marquee Select"],
+              ["Shift+Click", "Toggle Select"],
+              ["Del", "Delete Selected"],
             ].map(([key, desc]) => (
               <div key={key} className="flex justify-between gap-4 text-[10px]">
                 <kbd

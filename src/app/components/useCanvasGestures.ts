@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
-import { getNodePorts, type PCNodeState, type PortDef } from "./PCNode";
+import { getNodePorts, NODE_WIDTH, NODE_HEADER_HEIGHT, type PCNodeState, type PortDef } from "./PCNode";
 import { getPortPosition } from "./EdgeRenderer";
-import type { EdgeState, DrawingEdge, SnapTarget } from "./canvasTypes";
+import type { EdgeState, DrawingEdge, SnapTarget, SelectionRect } from "./canvasTypes";
 
 // ── Port compatibility map (bidirectional) ──
 const PORT_COMPAT: Record<string, string[]> = {
@@ -93,6 +93,18 @@ export function findAllGroups(nodes: PCNodeState[], edges: EdgeState[]): string[
   return groups;
 }
 
+/** Check if a node overlaps the marquee rectangle (in canvas coords) */
+export function nodeInRect(
+  node: PCNodeState,
+  rectMinX: number, rectMinY: number, rectMaxX: number, rectMaxY: number
+): boolean {
+  const hasComp = !!node.selectedComponentId;
+  const nh = hasComp ? NODE_HEADER_HEIGHT + 200 : NODE_HEADER_HEIGHT + 100;
+  const nRight = node.x + NODE_WIDTH;
+  const nBottom = node.y + nh;
+  return node.x < rectMaxX && nRight > rectMinX && node.y < rectMaxY && nBottom > rectMinY;
+}
+
 // ── Hook options ──
 interface UseCanvasGesturesOptions {
   canvasRef: React.RefObject<HTMLDivElement | null>;
@@ -100,11 +112,13 @@ interface UseCanvasGesturesOptions {
   edgesRef: React.MutableRefObject<EdgeState[]>;
   zoomRef: React.MutableRefObject<number>;
   panOffsetRef: React.MutableRefObject<{ x: number; y: number }>;
+  selectedIdsRef: React.MutableRefObject<Set<string>>;
   zoom: number;
   panOffset: { x: number; y: number };
   setZoom: React.Dispatch<React.SetStateAction<number>>;
   setPanOffset: React.Dispatch<React.SetStateAction<{ x: number; y: number }>>;
   setNodes: React.Dispatch<React.SetStateAction<PCNodeState[]>>;
+  setSelectedIds: React.Dispatch<React.SetStateAction<Set<string>>>;
   contextMenu: { x: number; y: number } | null;
   setContextMenu: React.Dispatch<React.SetStateAction<{ x: number; y: number } | null>>;
   sfxZoom: (dir: "in" | "out") => void;
@@ -118,11 +132,13 @@ export function useCanvasGestures({
   edgesRef,
   zoomRef,
   panOffsetRef,
+  selectedIdsRef,
   zoom,
   panOffset,
   setZoom,
   setPanOffset,
   setNodes,
+  setSelectedIds,
   contextMenu,
   setContextMenu,
   sfxZoom,
@@ -135,13 +151,17 @@ export function useCanvasGestures({
   const [drawingEdge, setDrawingEdge] = useState<DrawingEdge | null>(null);
   const [snapTarget, setSnapTarget] = useState<SnapTarget | null>(null);
   const [draggingNodeIds, setDraggingNodeIds] = useState<Set<string>>(new Set());
+  const [selectionRect, setSelectionRect] = useState<SelectionRect | null>(null);
 
   // ── Refs ──
   const draggingNodeRef = useRef<string | null>(null);
   const draggingGroupRef = useRef<{ nodes: { id: string; startX: number; startY: number }[] } | null>(null);
+  /** Multi-select drag: stores start positions for all selected nodes being dragged */
+  const multiDragRef = useRef<{ nodes: { id: string; startX: number; startY: number }[] } | null>(null);
   const dragStartRef = useRef({ mx: 0, my: 0, nx: 0, ny: 0 });
   const panningRef = useRef(false);
   const panStartRef = useRef({ x: 0, y: 0, ox: 0, oy: 0 });
+  const marqueeRef = useRef(false);
   const autoPanMouseRef = useRef({ x: 0, y: 0 });
   const autoPanRafRef = useRef<number | null>(null);
 
@@ -184,8 +204,9 @@ export function useCanvasGestures({
     function autoPanTick() {
       const isDraggingNode = draggingNodeRef.current;
       const isDraggingGroup = draggingGroupRef.current;
+      const isDraggingMulti = multiDragRef.current;
 
-      if (!isDraggingNode && !isDraggingGroup) {
+      if (!isDraggingNode && !isDraggingGroup && !isDraggingMulti) {
         autoPanRafRef.current = requestAnimationFrame(autoPanTick);
         return;
       }
@@ -216,7 +237,16 @@ export function useCanvasGestures({
         const moveDx = (mx - dragStartRef.current.mx) / currentZoom;
         const moveDy = (my - dragStartRef.current.my) / currentZoom;
 
-        if (isDraggingGroup) {
+        if (isDraggingMulti) {
+          const groupNodes = isDraggingMulti.nodes;
+          setNodes((prev) =>
+            prev.map((n) => {
+              const gn = groupNodes.find((g) => g.id === n.id);
+              if (gn) return { ...n, x: gn.startX + moveDx, y: gn.startY + moveDy };
+              return n;
+            })
+          );
+        } else if (isDraggingGroup) {
           const groupNodes = isDraggingGroup.nodes;
           setNodes((prev) =>
             prev.map((n) => {
@@ -255,17 +285,48 @@ export function useCanvasGestures({
     [panOffset, zoom]
   );
 
-  // ── Node drag start ──
+  // ── Node drag start (with multi-select awareness) ──
   const handleNodeDragStart = useCallback((nodeId: string, e: React.MouseEvent) => {
-    draggingNodeRef.current = nodeId;
-    const currentNodes = nodesRef.current;
-    const node = currentNodes.find((n) => n.id === nodeId);
-    if (node) {
-      dragStartRef.current = { mx: e.clientX, my: e.clientY, nx: node.x, ny: node.y };
-      draggingGroupRef.current = null;
-      setDraggingNodeIds((prev) => new Set([...prev, nodeId]));
+    const currentSel = selectedIdsRef.current;
+
+    // Shift+click toggles selection without dragging
+    if (e.shiftKey) {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(nodeId)) next.delete(nodeId);
+        else next.add(nodeId);
+        return next;
+      });
+      return;
     }
-  }, [nodesRef]);
+
+    const isSelected = currentSel.has(nodeId) && currentSel.size > 1;
+
+    if (isSelected) {
+      // Multi-drag all selected nodes
+      const currentNodes = nodesRef.current;
+      const groupNodes = currentNodes
+        .filter((n) => currentSel.has(n.id))
+        .map((n) => ({ id: n.id, startX: n.x, startY: n.y }));
+      multiDragRef.current = { nodes: groupNodes };
+      draggingNodeRef.current = null;
+      draggingGroupRef.current = null;
+      dragStartRef.current = { mx: e.clientX, my: e.clientY, nx: 0, ny: 0 };
+      setDraggingNodeIds(new Set(currentSel));
+    } else {
+      // Single node drag — clear selection
+      setSelectedIds(new Set());
+      draggingNodeRef.current = nodeId;
+      multiDragRef.current = null;
+      const currentNodes = nodesRef.current;
+      const node = currentNodes.find((n) => n.id === nodeId);
+      if (node) {
+        dragStartRef.current = { mx: e.clientX, my: e.clientY, nx: node.x, ny: node.y };
+        draggingGroupRef.current = null;
+        setDraggingNodeIds((prev) => new Set([...prev, nodeId]));
+      }
+    }
+  }, [nodesRef, selectedIdsRef, setSelectedIds]);
 
   // ── Group drag start ──
   const handleGroupDragStart = useCallback((groupNodeIds: string[], e: React.MouseEvent) => {
@@ -276,6 +337,7 @@ export function useCanvasGestures({
       .map((n) => ({ id: n.id, startX: n.x, startY: n.y }));
     draggingGroupRef.current = { nodes: groupNodes };
     draggingNodeRef.current = null;
+    multiDragRef.current = null;
     dragStartRef.current = { mx: e.clientX, my: e.clientY, nx: 0, ny: 0 };
     setDraggingNodeIds(new Set(groupNodeIds));
   }, [nodesRef]);
@@ -300,17 +362,57 @@ export function useCanvasGestures({
     (e: React.MouseEvent) => {
       if (e.button === 2) return;
       if (contextMenu) { setContextMenu(null); return; }
+
+      // Shift+drag on empty canvas = marquee selection
+      if (e.shiftKey) {
+        marqueeRef.current = true;
+        setSelectionRect({
+          startX: e.clientX,
+          startY: e.clientY,
+          currentX: e.clientX,
+          currentY: e.clientY,
+        });
+        return;
+      }
+
+      // Normal left-click on empty canvas = start panning & deselect
+      setSelectedIds(new Set());
       panningRef.current = true;
       const currentPan = panOffsetRef.current;
       panStartRef.current = { x: e.clientX, y: e.clientY, ox: currentPan.x, oy: currentPan.y };
     },
-    [contextMenu, setContextMenu, panOffsetRef]
+    [contextMenu, setContextMenu, panOffsetRef, setSelectedIds]
   );
 
   // ── Canvas mouse move ──
   const handleCanvasMouseMove = useCallback(
     (e: React.MouseEvent) => {
       autoPanMouseRef.current = { x: e.clientX, y: e.clientY };
+
+      // Marquee selection drag
+      if (marqueeRef.current) {
+        setSelectionRect((prev) =>
+          prev ? { ...prev, currentX: e.clientX, currentY: e.clientY } : null
+        );
+        return;
+      }
+
+      // Multi-select drag
+      if (multiDragRef.current) {
+        const currentZoom = zoomRef.current;
+        const dx = (e.clientX - dragStartRef.current.mx) / currentZoom;
+        const dy = (e.clientY - dragStartRef.current.my) / currentZoom;
+        const multiNodes = multiDragRef.current.nodes;
+
+        setNodes((prev) =>
+          prev.map((n) => {
+            const gn = multiNodes.find((g) => g.id === n.id);
+            if (gn) return { ...n, x: gn.startX + dx, y: gn.startY + dy };
+            return n;
+          })
+        );
+        return;
+      }
 
       // Group header dragging
       if (draggingGroupRef.current) {
@@ -402,9 +504,44 @@ export function useCanvasGestures({
 
   // ── Canvas mouse up ──
   const handleCanvasMouseUp = useCallback(() => {
-    if (draggingNodeRef.current || draggingGroupRef.current) sfxDrop();
+    // Marquee selection finish
+    if (marqueeRef.current) {
+      marqueeRef.current = false;
+      // Compute which nodes fall inside the marquee
+      const rect = selectionRect;
+      if (rect) {
+        const currentZoom = zoomRef.current;
+        const currentPan = panOffsetRef.current;
+        // Convert screen rect to canvas coords
+        const x1 = Math.min(rect.startX, rect.currentX);
+        const y1 = Math.min(rect.startY, rect.currentY);
+        const x2 = Math.max(rect.startX, rect.currentX);
+        const y2 = Math.max(rect.startY, rect.currentY);
+
+        const cMinX = (x1 - currentPan.x) / currentZoom;
+        const cMinY = (y1 - currentPan.y) / currentZoom;
+        const cMaxX = (x2 - currentPan.x) / currentZoom;
+        const cMaxY = (y2 - currentPan.y) / currentZoom;
+
+        // Only select if marquee is at least 5px (not just a click)
+        if (Math.abs(rect.currentX - rect.startX) > 5 || Math.abs(rect.currentY - rect.startY) > 5) {
+          const hits = new Set<string>();
+          for (const node of nodesRef.current) {
+            if (nodeInRect(node, cMinX, cMinY, cMaxX, cMaxY)) {
+              hits.add(node.id);
+            }
+          }
+          setSelectedIds(hits);
+        }
+      }
+      setSelectionRect(null);
+      return;
+    }
+
+    if (draggingNodeRef.current || draggingGroupRef.current || multiDragRef.current) sfxDrop();
     draggingNodeRef.current = null;
     draggingGroupRef.current = null;
+    multiDragRef.current = null;
     panningRef.current = false;
 
     // Snap auto-connect
@@ -417,7 +554,7 @@ export function useCanvasGestures({
     if (drawingEdge) setDrawingEdge(null);
     setSnapTarget(null);
     setDraggingNodeIds(new Set());
-  }, [drawingEdge, sfxDrop, snapTarget, handlePortMouseUp]);
+  }, [drawingEdge, sfxDrop, snapTarget, handlePortMouseUp, selectionRect, zoomRef, panOffsetRef, nodesRef, setSelectedIds]);
 
   return {
     drawingEdge,
@@ -426,6 +563,7 @@ export function useCanvasGestures({
     setSnapTarget,
     draggingNodeIds,
     setDraggingNodeIds,
+    selectionRect,
     screenToCanvas,
     handleNodeDragStart,
     handleGroupDragStart,

@@ -33,3 +33,11 @@ export interface GroupBounds {
   netPortX: number;
   netPortY: number;
 }
+
+/** Marquee selection rectangle in screen-space */
+export interface SelectionRect {
+  startX: number;
+  startY: number;
+  currentX: number;
+  currentY: number;
+}

@@ -337,6 +337,7 @@ interface PCNodeProps {
   node: PCNodeState;
   zoom: number;
   isDragging: boolean;
+  isSelected?: boolean;
   isAnimatingLayout?: boolean;
   layoutIndex?: number;
   onComponentSelect: (nodeId: string, componentId: string) => void;
@@ -362,6 +363,7 @@ export const PCNode = memo(function PCNode({
   node,
   zoom,
   isDragging,
+  isSelected,
   isAnimatingLayout,
   layoutIndex,
   onComponentSelect,
@@ -538,12 +540,16 @@ export const PCNode = memo(function PCNode({
         className={`rounded-xl overflow-visible${tutorialHalo === "card" ? " nexus-halo" : ""}`}
         style={{
           background: "linear-gradient(180deg, #05404f 0%, #022d38 100%)",
-          border: "1px solid var(--nx-border)",
+          border: isSelected
+            ? "1.5px solid rgba(0,195,232,0.7)"
+            : "1px solid var(--nx-border)",
           // Remove inline box-shadow when halo is active so the CSS animation wins
           boxShadow:
             tutorialHalo === "card"
               ? undefined
-              : "0 6px 24px rgba(0,0,0,0.55), 0 1px 3px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.07), inset 0 -1px 0 rgba(0,0,0,0.25)",
+              : isSelected
+                ? "0 0 16px rgba(0,195,232,0.35), 0 6px 24px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.07)"
+                : "0 6px 24px rgba(0,0,0,0.55), 0 1px 3px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.07), inset 0 -1px 0 rgba(0,0,0,0.25)",
         }}
       >
         {/* Header - draggable */}

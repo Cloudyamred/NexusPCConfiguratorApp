@@ -40,6 +40,11 @@ export function SandboxPage() {
   const [buildResults, setBuildResults] = useState<BuildResult[]>([]);
   const [showShortcuts, setShowShortcuts] = useState(false);
 
+  // ── Multi-select ──
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const selectedIdsRef = useRef<Set<string>>(selectedIds);
+  selectedIdsRef.current = selectedIds;
+
   // ── Tidy layout animation state ──
   const [layoutAnimating, setLayoutAnimating] = useState(false);
   const [layoutOrderMap, setLayoutOrderMap] = useState<Record<string, number>>({});
@@ -358,11 +363,13 @@ export function SandboxPage() {
     edgesRef,
     zoomRef,
     panOffsetRef,
+    selectedIdsRef,
     zoom,
     panOffset,
     setZoom,
     setPanOffset,
     setNodes,
+    setSelectedIds,
     contextMenu,
     setContextMenu,
     sfxZoom,
@@ -664,6 +671,7 @@ export function SandboxPage() {
         case "escape":
           setContextMenu(null);
           setShowShortcuts(false);
+          setSelectedIds(new Set());
           break;
         case "=":
         case "+":
@@ -686,11 +694,27 @@ export function SandboxPage() {
           setShowShortcuts((s) => !s);
           break;
       }
+
+      // Bulk-delete selected nodes (Delete / Backspace)
+      if (e.key === "Delete" || e.key === "Backspace") {
+        const sel = selectedIdsRef.current;
+        if (sel.size > 0) {
+          e.preventDefault();
+          pushUndo();
+          setNodes((prev) => prev.filter((n) => !sel.has(n.id)));
+          setEdges((prev) =>
+            prev.filter((edge) => !sel.has(edge.sourceNodeId) && !sel.has(edge.targetNodeId))
+          );
+          sel.forEach((id) => { delete nodeComponentMapRef.current[id]; });
+          setSelectedIds(new Set());
+          triggerCalculation();
+        }
+      }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [fitToView, handleUndo, handleRedo, sfxZoom, handleTidy]);
+  }, [fitToView, handleUndo, handleRedo, sfxZoom, handleTidy, pushUndo, triggerCalculation]);
 
   // ── Export (PDF) ──
   const handleExport = useCallback(() => {
@@ -1134,6 +1158,7 @@ export function SandboxPage() {
                 node={node}
                 zoom={zoom}
                 isDragging={gestureState.draggingNodeIds.has(node.id)}
+                isSelected={selectedIds.has(node.id)}
                 isAnimatingLayout={layoutAnimating}
                 layoutIndex={layoutOrderMap[node.id] ?? 0}
                 onComponentSelect={handleComponentSelect}
@@ -1246,6 +1271,47 @@ export function SandboxPage() {
             setShowTutorial(false);
           }}
         />
+      )}
+
+      {/* Marquee selection rectangle (screen-space overlay) */}
+      {gestureState.selectionRect && (() => {
+        const sr = gestureState.selectionRect;
+        const x = Math.min(sr.startX, sr.currentX);
+        const y = Math.min(sr.startY, sr.currentY);
+        const w = Math.abs(sr.currentX - sr.startX);
+        const h = Math.abs(sr.currentY - sr.startY);
+        return (
+          <div
+            className="fixed pointer-events-none z-50"
+            style={{
+              left: x,
+              top: y,
+              width: w,
+              height: h,
+              border: "1.5px dashed rgba(0,195,232,0.7)",
+              background: "rgba(0,195,232,0.08)",
+              borderRadius: 3,
+            }}
+          />
+        );
+      })()}
+
+      {/* Selection count badge */}
+      {selectedIds.size > 0 && (
+        <div
+          className="absolute top-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-3 py-1.5 rounded-lg text-[11px] font-semibold select-none"
+          style={{
+            background: "rgba(0,195,232,0.15)",
+            border: "1px solid rgba(0,195,232,0.35)",
+            color: "var(--nx-accent-bright)",
+            backdropFilter: "blur(8px)",
+          }}
+        >
+          {selectedIds.size} selected
+          <span style={{ color: "var(--nx-text-dim)" }} className="text-[10px]">
+            Del to remove &middot; Esc to deselect
+          </span>
+        </div>
       )}
     </div>
   );
