@@ -174,33 +174,16 @@ export function SandboxPage() {
   // Welcome banner + tutorial state
   const [showWelcome, setShowWelcome] = useState(true);
   const [showTutorial, setShowTutorial] = useState(false);
-  const [tutorialForceOpen, setTutorialForceOpen] = useState<"addpc" | "template" | null>(null);
+  const [tutorialStep, setTutorialStep] = useState<number | null>(null);
 
-  // Tutorial behavioral script — auto-perform UI actions on step entry
-  const handleTutorialStepEnter = useCallback((stepIndex: number) => {
-    switch (stepIndex) {
-      case 0: // Choose Your PC — open AddPC popup
-        setTutorialForceOpen("addpc");
-        break;
-      case 1: // Pick Components — close AddPC popup, needs a node on canvas
-      case 2: // Wire It Together
-        setTutorialForceOpen(null);
-        break;
-      case 3: // Expand Network — highlight AddPC again
-        setTutorialForceOpen(null);
-        break;
-      case 4: // Analyze Build — open Dashboard
-        setTutorialForceOpen(null);
-        setDashboardOpen(true);
-        break;
-      case 5: // Export — Dashboard stays open
-        setTutorialForceOpen(null);
-        setDashboardOpen(true);
-        break;
-      default:
-        setTutorialForceOpen(null);
+  // Initialise / reset tutorial step whenever showTutorial toggles
+  useEffect(() => {
+    if (showTutorial) {
+      setTutorialStep(0);
+    } else {
+      setTutorialStep(null);
     }
-  }, []);
+  }, [showTutorial]);
 
   // Group metadata: name + category per group (keyed by anchor node ID)
   const [groupMeta, setGroupMeta] = useState<Record<string, { name: string; category: string }>>({});
@@ -379,6 +362,83 @@ export function SandboxPage() {
     });
     return map;
   }, [nodes, edges, components]);
+
+  // ── Tutorial: is every mandatory motherboard port green? ──
+  const allMoboGreen = useMemo(() => {
+    const moboNode = nodes.find((n) => n.category === "motherboard");
+    if (!moboNode) return false;
+    const moboPS = portStates[moboNode.id] || {};
+    const moboPorts = getNodePorts("motherboard", moboNode.subType);
+    const mandatoryPorts = moboPorts.filter((p) => {
+      // iGPU override: GPU port becomes optional
+      if (p.id === "mobo-gpu" && moboIgpuMap[moboNode.id]) return false;
+      return p.type === "mandatory";
+    });
+    return mandatoryPorts.length > 0 && mandatoryPorts.every((p) => moboPS[p.id] === "green");
+  }, [nodes, portStates, moboIgpuMap]);
+
+  // ── Tutorial: auto-advance step based on canvas events ──
+  useEffect(() => {
+    if (!showTutorial || tutorialStep === null || tutorialStep >= 5) return;
+
+    const moboNode = nodes.find((n) => n.category === "motherboard");
+    const nonRouterEdges = edges.filter(
+      (e) => e.sourcePortId !== "group-network" && e.targetPortId !== "group-network"
+    );
+
+    let advance = false;
+    switch (tutorialStep) {
+      case 0: advance = !!moboNode; break;
+      case 1: advance = !!moboNode?.selectedComponentId; break;
+      case 2: advance = nonRouterEdges.length > 0; break;
+      case 3: advance = allMoboGreen; break;
+      case 4: advance = dashboardOpen; break;
+    }
+
+    if (advance) {
+      const t = setTimeout(() => {
+        setTutorialStep((s) => (s !== null ? s + 1 : null));
+      }, 520);
+      return () => clearTimeout(t);
+    }
+  }, [showTutorial, tutorialStep, nodes, edges, allMoboGreen, dashboardOpen]);
+
+  // ── Tutorial: compute which nodes should get a halo and what kind ──
+  const tutorialHaloMap = useMemo(() => {
+    const map = new Map<string, { type: "card" | "ports"; portIds?: string[] }>();
+    if (!showTutorial || tutorialStep === null) return map;
+
+    const moboNode = nodes.find((n) => n.category === "motherboard");
+    const routerNode = nodes.find((n) => n.category === "router");
+
+    switch (tutorialStep) {
+      case 1: // Halo the motherboard card so user knows to select a component
+        if (moboNode) map.set(moboNode.id, { type: "card" });
+        break;
+      case 2: { // Halo port handles — mobo mandatory ports + any second node's ports
+        if (moboNode) {
+          const moboPorts = getNodePorts("motherboard", moboNode.subType)
+            .filter((p) => p.type === "mandatory")
+            .map((p) => p.id);
+          map.set(moboNode.id, { type: "ports", portIds: moboPorts });
+        }
+        // Second non-mobo non-router node (first one the user added)
+        const secondNode = nodes.find(
+          (n) => n.category !== "motherboard" && n.category !== "router"
+        );
+        if (secondNode) {
+          const ports = getNodePorts(secondNode.category, secondNode.subType).map((p) => p.id);
+          map.set(secondNode.id, { type: "ports", portIds: ports });
+        }
+        break;
+      }
+      case 3: // Halo the router node card
+        if (routerNode) map.set(routerNode.id, { type: "card" });
+        break;
+    }
+
+    return map;
+  }, [showTutorial, tutorialStep, nodes]);
 
   // ── Port states (derived synchronously from edges + nodes, no setState loop) ──
   const portStates = useMemo(() => {
@@ -1138,6 +1198,11 @@ export function SandboxPage() {
 
   // ── Export ──
   const handleExport = useCallback(() => {
+    // Mark tutorial complete when user hits save on step 5
+    if (showTutorial && tutorialStep === 5) {
+      localStorage.setItem(TUTORIAL_STORAGE_KEY, "true");
+      setShowTutorial(false);
+    }
     let txt = "=== Nexus PC Build Export ===\n";
     txt += `Date: ${new Date().toLocaleString()}\n\n`;
 
@@ -1175,7 +1240,7 @@ export function SandboxPage() {
     a.download = "nexus-pc-build.txt";
     a.click();
     URL.revokeObjectURL(url);
-  }, [buildResults]);
+  }, [buildResults, showTutorial, tutorialStep]);
 
   // ── Group header drag start ──
   const handleGroupDragStart = useCallback((groupNodeIds: string[], e: React.MouseEvent) => {
@@ -1529,21 +1594,26 @@ export function SandboxPage() {
 
         {/* Nodes */}
         <AnimatePresence>
-          {nodes.map((node) => (
-            <PCNode
-              key={node.id}
-              node={node}
-              zoom={zoom}
-              isDragging={draggingNodeIds.has(node.id)}
-              onComponentSelect={handleComponentSelect}
-              onDelete={handleDeleteNode}
-              onDragStart={handleNodeDragStart}
-              onPortMouseDown={handlePortMouseDown}
-              onPortMouseUp={handlePortMouseUp}
-              portStates={portStates[node.id] || {}}
-              connectedSpecs={nodeConnectedSpecs[node.id]}
-            />
-          ))}
+          {nodes.map((node) => {
+            const haloInfo = tutorialHaloMap.get(node.id);
+            return (
+              <PCNode
+                key={node.id}
+                node={node}
+                zoom={zoom}
+                isDragging={draggingNodeIds.has(node.id)}
+                onComponentSelect={handleComponentSelect}
+                onDelete={handleDeleteNode}
+                onDragStart={handleNodeDragStart}
+                onPortMouseDown={handlePortMouseDown}
+                onPortMouseUp={handlePortMouseUp}
+                portStates={portStates[node.id] || {}}
+                connectedSpecs={nodeConnectedSpecs[node.id]}
+                tutorialHalo={haloInfo?.type}
+                tutorialHaloPortIds={haloInfo?.portIds}
+              />
+            );
+          })}
         </AnimatePresence>
       </div>
 
@@ -1614,7 +1684,7 @@ export function SandboxPage() {
       <AddPCPopup
         onAddFormFactor={handleAddFormFactor}
         onLoadTemplate={handleLoadTemplate}
-        tutorialForceOpen={showTutorial ? tutorialForceOpen : null}
+        tutorialHalo={showTutorial && tutorialStep === 0}
       />
 
       {/* Dashboard sidebar */}
@@ -1624,6 +1694,7 @@ export function SandboxPage() {
         buildResults={buildResults}
         onExport={handleExport}
         networkInfo={networkInfo}
+        tutorialStep={showTutorial ? tutorialStep : null}
         onResetTutorial={() => {
           localStorage.removeItem(TUTORIAL_STORAGE_KEY);
           setDashboardOpen(false);
@@ -1642,18 +1713,13 @@ export function SandboxPage() {
         />
       )}
 
-      {/* Tutorial overlay */}
-      {showTutorial && (
+      {/* Tutorial halo system — minimal skip bar + CSS injection */}
+      {showTutorial && tutorialStep !== null && (
         <TutorialOverlay
-          onComplete={() => {
+          step={tutorialStep}
+          onSkip={() => {
+            localStorage.setItem(TUTORIAL_STORAGE_KEY, "true");
             setShowTutorial(false);
-            setTutorialForceOpen(null);
-          }}
-          onStepEnter={handleTutorialStepEnter}
-          canvasState={{
-            nodes: nodes.map((n) => ({ id: n.id, category: n.category, selectedComponentId: n.selectedComponentId })),
-            edges: edges.map((e) => ({ id: e.id, sourcePortId: e.sourcePortId, targetPortId: e.targetPortId })),
-            dashboardOpen,
           }}
         />
       )}

@@ -284,6 +284,10 @@ interface PCNodeProps {
   portStates: Record<string, string>;
   connectedSpecs?: ConnectedSpecs;
   isDragging?: boolean;
+  /** Tutorial halo type: 'card' = glow the whole node card, 'ports' = glow specific port handles */
+  tutorialHalo?: "card" | "ports";
+  /** When tutorialHalo === 'ports', which port IDs should glow */
+  tutorialHaloPortIds?: string[];
 }
 
 export const NODE_WIDTH = 240;
@@ -300,6 +304,8 @@ export const PCNode = memo(function PCNode({
   portStates,
   connectedSpecs,
   isDragging,
+  tutorialHalo,
+  tutorialHaloPortIds,
 }: PCNodeProps) {
   const { id, category, subType, selectedComponentId } = node;
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -440,12 +446,15 @@ export const PCNode = memo(function PCNode({
       }
     >
       <div
-        className="rounded-xl overflow-visible"
+        className={`rounded-xl overflow-visible${tutorialHalo === "card" ? " nexus-halo" : ""}`}
         style={{
           background: "linear-gradient(180deg, #05404f 0%, #022d38 100%)",
           border: "1px solid var(--nx-border)",
+          // Remove inline box-shadow when halo is active so the CSS animation wins
           boxShadow:
-            "0 6px 24px rgba(0,0,0,0.55), 0 1px 3px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.07), inset 0 -1px 0 rgba(0,0,0,0.25)",
+            tutorialHalo === "card"
+              ? undefined
+              : "0 6px 24px rgba(0,0,0,0.55), 0 1px 3px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.07), inset 0 -1px 0 rgba(0,0,0,0.25)",
         }}
       >
         {/* Header - draggable */}
@@ -590,6 +599,7 @@ export const PCNode = memo(function PCNode({
         const portLabel = (category === "motherboard" && port.id === "mobo-gpu" && (state === "blue" || state === "blue-dash"))
           ? "GPU (iGPU)"
           : port.label;
+        const isPortHaloed = tutorialHalo === "ports" && tutorialHaloPortIds?.includes(port.id);
 
         return (
           <div
@@ -601,13 +611,13 @@ export const PCNode = memo(function PCNode({
             {...(i === 0 ? { "data-tutorial": "node-port" } : {})}
           >
             <div
-              className="w-3 h-3 rounded-full cursor-crosshair border-2 transition-all group-hover/port:scale-125"
+              className={`w-3 h-3 rounded-full cursor-crosshair border-2 transition-all group-hover/port:scale-125${isPortHaloed ? " nexus-halo-port" : ""}`}
               style={{
-                borderColor: color,
-                background: state === "green" ? color : "#022d38",
-                borderStyle: state === "red-dash" || state === "blue-dash" ? "dashed" : "solid",
-                boxShadow: state === "red-pulse" ? `0 0 8px ${color}88` : state === "green" ? `0 0 6px ${color}88` : "inset 0 1px 2px rgba(0,0,0,0.3)",
-                animation: state === "red-pulse" ? "portPulse 1.5s ease-in-out infinite" : "none",
+                borderColor: isPortHaloed ? undefined : color,
+                background: isPortHaloed ? "#022d38" : (state === "green" ? color : "#022d38"),
+                borderStyle: !isPortHaloed && (state === "red-dash" || state === "blue-dash") ? "dashed" : "solid",
+                boxShadow: isPortHaloed ? undefined : (state === "red-pulse" ? `0 0 8px ${color}88` : state === "green" ? `0 0 6px ${color}88` : "inset 0 1px 2px rgba(0,0,0,0.3)"),
+                animation: isPortHaloed ? undefined : (state === "red-pulse" ? "portPulse 1.5s ease-in-out infinite" : "none"),
               }}
             />
             <span className="absolute left-6 top-1.5 text-[8px] text-gray-500 whitespace-nowrap pointer-events-none opacity-0 group-hover/port:opacity-100 transition-opacity">
@@ -624,6 +634,7 @@ export const PCNode = memo(function PCNode({
         const top = NODE_HEADER_HEIGHT + spacing * (i + 1);
         const color = getPortColor(port.type, portStates[port.id]);
         const state = portStates[port.id];
+        const isPortHaloed = tutorialHalo === "ports" && tutorialHaloPortIds?.includes(port.id);
 
         return (
           <div
@@ -634,13 +645,13 @@ export const PCNode = memo(function PCNode({
             onMouseUp={(e) => { e.stopPropagation(); onPortMouseUp(id, port.id, "right"); }}
           >
             <div
-              className="w-3 h-3 rounded-full cursor-crosshair border-2 transition-all group-hover/port:scale-125"
+              className={`w-3 h-3 rounded-full cursor-crosshair border-2 transition-all group-hover/port:scale-125${isPortHaloed ? " nexus-halo-port" : ""}`}
               style={{
-                borderColor: color,
-                background: state === "green" ? color : "#022d38",
-                borderStyle: state === "red-dash" || state === "blue-dash" ? "dashed" : "solid",
-                boxShadow: state === "red-pulse" ? `0 0 8px ${color}88` : state === "green" ? `0 0 6px ${color}88` : "inset 0 1px 2px rgba(0,0,0,0.3)",
-                animation: state === "red-pulse" ? "portPulse 1.5s ease-in-out infinite" : "none",
+                borderColor: isPortHaloed ? undefined : color,
+                background: isPortHaloed ? "#022d38" : (state === "green" ? color : "#022d38"),
+                borderStyle: !isPortHaloed && (state === "red-dash" || state === "blue-dash") ? "dashed" : "solid",
+                boxShadow: isPortHaloed ? undefined : (state === "red-pulse" ? `0 0 8px ${color}88` : state === "green" ? `0 0 6px ${color}88` : "inset 0 1px 2px rgba(0,0,0,0.3)"),
+                animation: isPortHaloed ? undefined : (state === "red-pulse" ? "portPulse 1.5s ease-in-out infinite" : "none"),
               }}
             />
             <span className="absolute right-6 top-1.5 text-[8px] text-gray-500 whitespace-nowrap pointer-events-none opacity-0 group-hover/port:opacity-100 transition-opacity">

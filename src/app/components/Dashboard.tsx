@@ -1,4 +1,4 @@
-import { memo, useState, useMemo } from "react";
+import { memo, useState, useMemo, useRef, useEffect } from "react";
 import {
   Info, Zap, DollarSign, Download, BarChart3,
   ChevronRight, ChevronLeft, Gauge, Wifi, ChevronDown, ChevronUp,
@@ -26,14 +26,135 @@ interface DashboardProps {
   onExport: () => void;
   networkInfo?: NetworkInfo | null;
   onResetTutorial?: () => void;
+  /** Current tutorial step — used to apply shimmer halos on dashboard toggle (4) and export (5) */
+  tutorialStep?: number | null;
 }
 
-function InfoTooltip({ text }: { text: string }) {
+// ── Rich info popover ──
+interface RichInfoPopoverProps {
+  children: React.ReactNode;
+}
+function RichInfoPopover({ children }: RichInfoPopoverProps) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  // Close on outside click
+  useEffect(() => {
+    if (!open) return;
+    function handler(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [open]);
+
   return (
-    <div className="group relative inline-flex">
-      <Info className="w-3.5 h-3.5 text-[var(--nx-text-dim)] cursor-help" />
-      <div className="hidden group-hover:block absolute left-6 top-0 z-50 bg-[var(--nx-card-solid)] border border-[var(--nx-border)] rounded px-3 py-2 text-[10px] text-[var(--nx-text-muted)] w-52 shadow-xl whitespace-normal">
-        {text}
+    <div ref={ref} className="group relative inline-flex shrink-0">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        onMouseEnter={() => setOpen(true)}
+        onMouseLeave={() => setOpen(false)}
+        className="flex items-center justify-center transition-colors hover:opacity-80"
+        style={{ color: "var(--nx-text-dim)" }}
+      >
+        <Info className="w-3.5 h-3.5" />
+      </button>
+
+      {open && (
+        <div
+          className="absolute right-0 top-6 z-[60] rounded-xl overflow-hidden"
+          style={{
+            width: 276,
+            background: "linear-gradient(180deg, #05404f, #022d38)",
+            border: "1px solid var(--nx-border)",
+            boxShadow: "0 12px 40px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.07)",
+          }}
+          onMouseEnter={() => setOpen(true)}
+          onMouseLeave={() => setOpen(false)}
+        >
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Build info content ──
+function BuildInfoContent() {
+  return (
+    <div className="p-3 space-y-3 text-[10px] leading-relaxed">
+      <div>
+        <div className="font-bold text-white mb-1">What is a Build?</div>
+        <div style={{ color: "var(--nx-text-secondary)" }}>
+          A connected cluster of PC components (motherboard, CPU, RAM, etc.) grouped by cables on the canvas. Each build is scored and priced independently.
+        </div>
+      </div>
+      <div style={{ borderTop: "1px solid var(--nx-border)" }} className="pt-2 space-y-1.5">
+        <div className="font-semibold text-white">What determines PC use case?</div>
+        <div className="flex gap-1.5">
+          <span className="font-bold" style={{ color: "#f59e0b" }}>Gaming</span>
+          <span style={{ color: "var(--nx-text-secondary)" }}>— Raw GPU power, CPU single-thread speed, fast DDR5 RAM frequency</span>
+        </div>
+        <div className="flex gap-1.5">
+          <span className="font-bold" style={{ color: "#8b5cf6" }}>Workstation</span>
+          <span style={{ color: "var(--nx-text-secondary)" }}>— Multi-core CPU throughput, large RAM capacity, GPU compute</span>
+        </div>
+        <div className="flex gap-1.5">
+          <span className="font-bold" style={{ color: "#14b8a6" }}>Daily Use</span>
+          <span style={{ color: "var(--nx-text-secondary)" }}>— Power efficiency, balanced CPU/iGPU, quiet operation</span>
+        </div>
+      </div>
+      <div style={{ borderTop: "1px solid var(--nx-border)" }} className="pt-2 space-y-1">
+        <div className="font-semibold text-white">Power Calculation</div>
+        <div style={{ color: "var(--nx-text-secondary)" }}>
+          Sum of all component TDP values + ~15% system overhead (fans, chipset, storage controllers, VRM losses).
+        </div>
+      </div>
+      <div style={{ borderTop: "1px solid var(--nx-border)" }} className="pt-2 space-y-1">
+        <div className="font-semibold text-white">Price Estimate</div>
+        <div style={{ color: "var(--nx-text-secondary)" }}>
+          Sum of each component's market average retail price at catalog creation time. Bundle deals, promotions, or regional taxes are not included.
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Internet speed info content ──
+function NetworkInfoContent() {
+  return (
+    <div className="p-3 space-y-3 text-[10px] leading-relaxed">
+      <div>
+        <div className="font-bold text-white mb-1">How is Speed Estimated?</div>
+        <div style={{ color: "var(--nx-text-secondary)" }}>
+          The router's rated max bandwidth is divided equally among all connected builds.
+        </div>
+        <div
+          className="mt-2 px-2 py-1.5 rounded-lg text-[9px] font-mono"
+          style={{ background: "rgba(0,128,128,0.12)", color: "var(--nx-accent-bright)", border: "1px solid rgba(0,128,128,0.2)" }}
+        >
+          1000 Mbps router ÷ 4 builds = 250 Mbps per build
+        </div>
+      </div>
+      <div style={{ borderTop: "1px solid var(--nx-border)" }} className="pt-2 space-y-1.5">
+        <div className="font-semibold text-white">Speed Tiers</div>
+        <div className="flex gap-1.5 items-center">
+          <span className="font-bold" style={{ color: "#22c55e" }}>200+ Mbps</span>
+          <span style={{ color: "var(--nx-text-secondary)" }}>4K streaming, cloud gaming, fast uploads</span>
+        </div>
+        <div className="flex gap-1.5 items-center">
+          <span className="font-bold" style={{ color: "#f59e0b" }}>50–200</span>
+          <span style={{ color: "var(--nx-text-secondary)" }}>Video calls, large file transfers</span>
+        </div>
+        <div className="flex gap-1.5 items-center">
+          <span className="font-bold" style={{ color: "#3b82f6" }}>&lt;50</span>
+          <span style={{ color: "var(--nx-text-secondary)" }}>Browsing, email, HD streaming</span>
+        </div>
+      </div>
+      <div style={{ borderTop: "1px solid var(--nx-border)" }} className="pt-2">
+        <div style={{ color: "var(--nx-text-dim)" }}>
+          Real-world speeds depend on your ISP plan, network congestion, and WiFi signal strength.
+        </div>
       </div>
     </div>
   );
@@ -185,7 +306,7 @@ function BuildSection({ build, defaultOpen }: { build: BuildResult; defaultOpen:
   );
 }
 
-export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults, onExport, networkInfo, onResetTutorial }: DashboardProps) {
+export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults, onExport, networkInfo, onResetTutorial, tutorialStep }: DashboardProps) {
   // Combined totals across all builds
   const totals = useMemo(() => {
     if (buildResults.length === 0) {
@@ -207,6 +328,9 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
     ? Math.round(networkInfo.maxSpeedMbps / networkInfo.connectedBuilds)
     : 0;
 
+  const isDashHaloed = tutorialStep === 4;
+  const isExportHaloed = tutorialStep === 5;
+
   return (
     <>
       {/* Tap-outside overlay to close on mobile */}
@@ -221,10 +345,13 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
       <button
         onClick={onToggle}
         data-tutorial="dashboard-toggle"
-        className="absolute top-4 right-4 z-30 rounded-xl p-2.5 transition-all hover:brightness-110"
+        className={`absolute top-4 right-4 z-30 rounded-xl p-2.5 transition-all hover:brightness-110${isDashHaloed ? " nexus-halo" : ""}`}
         style={{
           background: "linear-gradient(180deg, #e8644a, #c44428)",
-          boxShadow: "0 4px 12px rgba(229,89,56,0.3), inset 0 1px 0 rgba(255,255,255,0.2), inset 0 -1px 0 rgba(0,0,0,0.2)",
+          // Let the CSS animation supply box-shadow when haloed
+          boxShadow: isDashHaloed
+            ? undefined
+            : "0 4px 12px rgba(229,89,56,0.3), inset 0 1px 0 rgba(255,255,255,0.2), inset 0 -1px 0 rgba(0,0,0,0.2)",
         }}
         title={open ? "Hide Dashboard (D)" : "Show Dashboard (D)"}
       >
@@ -258,9 +385,13 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
             <div className="border rounded-[10px] p-3" style={{ background: "var(--nx-card)", borderColor: "var(--nx-border)" }}>
               <div className="flex items-center gap-2 mb-2">
                 <Layers className="w-3.5 h-3.5" style={{ color: "var(--nx-accent-bright)" }} />
-                <span className="text-[10px] font-semibold text-white uppercase tracking-wider">
+                <span className="text-[10px] font-semibold text-white uppercase tracking-wider flex-1">
                   All Builds ({buildResults.length})
                 </span>
+                {/* Rich info popover for All Builds */}
+                <RichInfoPopover>
+                  <BuildInfoContent />
+                </RichInfoPopover>
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <div className="text-center">
@@ -309,8 +440,11 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
           <div className="border rounded-[10px] p-3" style={{ background: "var(--nx-card)", borderColor: "var(--nx-border)" }}>
             <div className="flex items-center gap-2 mb-3">
               <Wifi className="w-4 h-4" style={{ color: "var(--nx-accent-cyan)" }} />
-              <span className="text-xs font-semibold text-white">Internet Speed</span>
-              <InfoTooltip text="Estimated per-build bandwidth based on connected router and number of connected PC builds. Add a Router/WiFi node and connect it to group network ports." />
+              <span className="text-xs font-semibold text-white flex-1">Internet Speed</span>
+              {/* Rich info popover for Internet Speed */}
+              <RichInfoPopover>
+                <NetworkInfoContent />
+              </RichInfoPopover>
             </div>
 
             {networkInfo && networkInfo.maxSpeedMbps > 0 ? (
@@ -360,7 +494,7 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
             <button
               onClick={onExport}
               data-tutorial="export-button"
-              className="w-full py-2 rounded-lg text-xs font-semibold text-white transition-all hover:brightness-110"
+              className={`w-full py-2 rounded-lg text-xs font-semibold text-white transition-all hover:brightness-110${isExportHaloed ? " nexus-halo-outline" : ""}`}
               style={{
                 background: "linear-gradient(180deg, #e8644a, #c44428)",
                 boxShadow: "0 3px 10px rgba(229,89,56,0.25), inset 0 1px 0 rgba(255,255,255,0.2), inset 0 -1px 0 rgba(0,0,0,0.2)",

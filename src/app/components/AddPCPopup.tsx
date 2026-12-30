@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Plus, LayoutTemplate, Server, Cpu, Box, Gamepad2, Monitor, Coffee,
@@ -23,18 +23,12 @@ const templateCards = [
 interface AddPCPopupProps {
   onAddFormFactor: (formFactor: string) => void;
   onLoadTemplate: (templateId: string) => void;
-  tutorialForceOpen?: "addpc" | "template" | null;
+  /** When true the Add PC button glows with the tutorial shimmer halo */
+  tutorialHalo?: boolean;
 }
 
-export function AddPCPopup({ onAddFormFactor, onLoadTemplate, tutorialForceOpen }: AddPCPopupProps) {
+export function AddPCPopup({ onAddFormFactor, onLoadTemplate, tutorialHalo }: AddPCPopupProps) {
   const [activePopup, setActivePopup] = useState<"none" | "addpc" | "template">("none");
-
-  // Allow tutorial to programmatically open the popup
-  useEffect(() => {
-    if (tutorialForceOpen === "addpc" || tutorialForceOpen === "template") {
-      setActivePopup(tutorialForceOpen);
-    }
-  }, [tutorialForceOpen]);
 
   const togglePopup = useCallback((type: "addpc" | "template") => {
     setActivePopup((prev) => (prev === type ? "none" : type));
@@ -100,14 +94,16 @@ export function AddPCPopup({ onAddFormFactor, onLoadTemplate, tutorialForceOpen 
       </AnimatePresence>
 
       {/* Bottom segmented control — teal | coral split with skeuomorphic styling */}
-      <div
-        data-tutorial="add-pc-button"
-        className="flex rounded-xl overflow-hidden"
-        style={{
-          border: "1px solid var(--nx-border)",
-          boxShadow: "0 4px 16px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06)",
-        }}
-      >
+      {/* Outer wrapper receives the tutorial halo (box-shadow lives here, outside overflow:hidden) */}
+      <div className={`rounded-xl${tutorialHalo ? " nexus-halo" : ""}`}>
+        <div
+          data-tutorial="add-pc-button"
+          className="flex rounded-xl overflow-hidden"
+          style={{
+            border: "1px solid var(--nx-border)",
+            boxShadow: "0 4px 16px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06)",
+          }}
+        >
         <button
           onClick={() => togglePopup("addpc")}
           className="flex items-center gap-2 px-5 py-2.5 text-xs font-semibold transition-all"
@@ -141,6 +137,7 @@ export function AddPCPopup({ onAddFormFactor, onLoadTemplate, tutorialForceOpen 
           <LayoutTemplate className="w-4 h-4" />
           template
         </button>
+        </div>
       </div>
     </div>
   );
