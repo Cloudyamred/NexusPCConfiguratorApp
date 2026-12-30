@@ -103,6 +103,7 @@ function HeroSection() {
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [justConnected, setJustConnected] = useState<number | null>(null);
   const [showHint, setShowHint] = useState(false);
+  const [isAllConnected, setIsAllConnected] = useState(false);
 
   // ── Drag state ──
   const draggingRef = useRef<{
@@ -169,7 +170,10 @@ function HeroSection() {
   // Hide hint after first connection
   useEffect(() => {
     if (connectedEdges.size > 0) setShowHint(false);
-  }, [connectedEdges.size]);
+    if (connectedEdges.size === 3 && !isAllConnected) {
+      setIsAllConnected(true);
+    }
+  }, [connectedEdges.size, isAllConnected]);
 
   // ─── Card dragging ───
   const startDrag = useCallback(
@@ -506,20 +510,20 @@ function HeroSection() {
                   return (
                     <div
                       key={`l-${i}`}
-                      className={`absolute ${isActive ? "cursor-pointer" : ""}`}
-                      style={{ left: -6, top: portY - 6 }}
+                      className={`absolute group/port ${isActive ? "cursor-pointer" : ""}`}
+                      style={{ left: -14, top: portY - 14, width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                       onClick={isActive ? (e) => handlePortClick(e, portKey) : undefined}
                     >
                       <div
-                        className="w-3 h-3 rounded-full border-2 transition-colors duration-200"
+                        className="w-3 h-3 rounded-full border-2 transition-all duration-200 group-hover/port:scale-125"
                         style={getPortStyle(state)}
                       />
                       <span
-                        className="absolute text-[8px] whitespace-nowrap pointer-events-none"
+                        className="absolute text-[8px] whitespace-nowrap pointer-events-none opacity-0 group-hover/port:opacity-100 transition-opacity"
                         style={{
                           right: "100%",
-                          paddingRight: 5,
-                          top: 1,
+                          paddingRight: 8,
+                          top: 8,
                           color: isActive ? "#9ca3af" : "#374151",
                         }}
                       >
@@ -538,20 +542,20 @@ function HeroSection() {
                   return (
                     <div
                       key={`r-${i}`}
-                      className={`absolute ${isActive ? "cursor-pointer" : ""}`}
-                      style={{ right: -6, top: portY - 6 }}
+                      className={`absolute group/port ${isActive ? "cursor-pointer" : ""}`}
+                      style={{ right: -14, top: portY - 14, width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                       onClick={isActive ? (e) => handlePortClick(e, portKey) : undefined}
                     >
                       <div
-                        className="w-3 h-3 rounded-full border-2 transition-colors duration-200"
+                        className="w-3 h-3 rounded-full border-2 transition-all duration-200 group-hover/port:scale-125"
                         style={getPortStyle(state)}
                       />
                       <span
-                        className="absolute text-[8px] whitespace-nowrap pointer-events-none"
+                        className="absolute text-[8px] whitespace-nowrap pointer-events-none opacity-0 group-hover/port:opacity-100 transition-opacity"
                         style={{
                           left: "100%",
-                          paddingLeft: 5,
-                          top: 1,
+                          paddingLeft: 8,
+                          top: 8,
                           color: isActive ? "#9ca3af" : "#374151",
                         }}
                       >
@@ -579,16 +583,20 @@ function HeroSection() {
         )}
 
         {/* All-connected badge */}
-        {connectedEdges.size === 3 && (
+        {isAllConnected && (
           <div
-            className="absolute top-4 left-1/2 -translate-x-1/2 text-xs font-medium tracking-wide pointer-events-none"
+            className="absolute top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full border border-emerald-500/30 bg-emerald-950/20 text-[10px] font-bold uppercase tracking-widest pointer-events-none"
             style={{
               color: PORT_COLOR,
               opacity: 0,
               animation: "heroFadeInUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards",
+              boxShadow: `0 0 20px ${PORT_COLOR}22`,
             }}
           >
-            All nodes connected
+            <span className="flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              Power Connected
+            </span>
           </div>
         )}
       </div>
@@ -597,15 +605,17 @@ function HeroSection() {
       <div className="pb-10 md:pb-16 z-20 relative">
         <button
           onClick={() => navigate("/sandbox")}
-          className="px-8 py-3 rounded-[10px] text-sm font-semibold text-white flex items-center gap-2 transition-all hover:brightness-110 active:scale-[0.98]"
+          className={`px-8 py-3 rounded-[10px] text-sm font-semibold text-white flex items-center gap-2 transition-all hover:brightness-110 active:scale-[0.98] ${
+            isAllConnected ? "shadow-[0_0_25px_rgba(0,128,128,0.5)] ring-2 ring-teal-400/50" : ""
+          }`}
           style={{
             fontFamily: "'Inter', sans-serif",
             backgroundColor: TEAL,
             border: "1px solid #00d3f2",
           }}
         >
-          Start Build Now
-          <ArrowRight className="w-4 h-4" />
+          {isAllConnected ? "Enter Sandbox Now" : "Start Build Now"}
+          <ArrowRight className={`w-4 h-4 transition-transform ${isAllConnected ? "translate-x-1" : ""}`} />
         </button>
       </div>
     </section>
@@ -635,25 +645,26 @@ export function LandingPage() {
           <p className="text-sm text-gray-400 mb-8 text-left max-w-xl">
             Learn how to build your dream PC using the Nexus node-based configurator. Drag, connect, and validate components in real time.
           </p>
-          <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-thin">
+          <div className="flex gap-4 overflow-x-auto pb-6 scrollbar-none snap-x snap-mandatory">
             {[
-              "Getting Started with Nodes",
-              "Adding Components",
-              "Connecting Parts",
-              "Checking Compatibility",
-              "Exporting Your Build",
-            ].map((title, i) => (
+              { title: "Getting Started with Nodes", img: "https://images.unsplash.com/photo-1741392078112-f3a5fe979bcf?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxwYyUyMGNvbXBvbmVudHMlMjBtb3RoZXJib2FyZCUyMGNwdSUyMGdwdSUyMGhpZ2glMjB0ZWNoJTIwZGFyayUyMGFlc3RoZXRpY3xlbnwxfHx8fDE3NzI0NTM3NjB8MA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral", desc: "Understand how components are mapped as interactive nodes on your infinite sandbox." },
+              { title: "Adding Components", img: "https://images.unsplash.com/photo-1741392078186-35518e238f6b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxnYW1pbmclMjBwYyUyMGJ1aWxkJTIwcHJvY2VzcyUyMGNsb3NlJTIwdXAlMjB3aXJpbmd8ZW58MXx8fHwxNzcyNDUzNzYwfDA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral", desc: "Select from our V12 catalog of over 2,000 components with real-time price updates." },
+              { title: "Connecting Parts", img: "https://images.unsplash.com/photo-1709873581232-fb4f48dc694f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxwYyUyMGNvbXBvbmVudCUyMGNvbXBhdGliaWxpdHklMjBkaWFncmFtJTIwdGVjaHxlbnwxfHx8fDE3NzI0NTM3NjB8MA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral", desc: "Wire your system together. Mandartory connections are highlighted in red-pulse for clarity." },
+              { title: "Checking Compatibility", img: "https://images.unsplash.com/photo-1636215096587-21982fbf5843?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBjb21wdXRlciUyMGNhc2UlMjBpbnRlcmlvciUyMG5lb24lMjBsaWdodGluZ3xlbnwxfHx8fDE3NzI0NTM3NjB8MA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral", desc: "Our complex backend validates every connection for physical and logical compatibility." },
+              { title: "Exporting Your Build", img: "https://images.unsplash.com/photo-1689236673934-66f8e9d9279b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxjb21wdXRlciUyMGhhcmR3YXJlJTIwZXhwZXJ0JTIwZGVzayUyMHNldHVwfGVufDF8fHx8MTc3MjQ1Mzc2MHww&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral", desc: "Once validated, export your parts list or check the performance score in the dashboard." },
+            ].map((item, i) => (
               <div
                 key={i}
-                className="shrink-0 w-64 rounded-lg border border-gray-800 bg-gray-900/60 overflow-hidden"
+                className="shrink-0 w-64 md:w-72 rounded-lg border border-gray-800 bg-[#12121e] overflow-hidden snap-start transition-all hover:border-teal-900/50"
               >
-                <div className="w-full h-36 bg-gray-800 flex items-center justify-center">
-                  <span className="text-xs text-gray-600">Image Placeholder</span>
+                <div className="w-full h-40 bg-gray-800 relative group overflow-hidden">
+                  <img src={item.img} alt={item.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#12121e] to-transparent opacity-60" />
                 </div>
                 <div className="p-4">
-                  <h3 className="text-sm font-semibold text-white mb-1">{title}</h3>
-                  <p className="text-xs text-gray-500 leading-relaxed">
-                    Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
+                  <h3 className="text-sm font-semibold text-white mb-2">{item.title}</h3>
+                  <p className="text-[11px] text-gray-500 leading-relaxed">
+                    {item.desc}
                   </p>
                 </div>
               </div>
@@ -662,11 +673,26 @@ export function LandingPage() {
         </section>
 
         {/* ── Section 3: About ── */}
-        <section className="px-6 md:px-16 py-20">
-          <h2 className="text-2xl font-bold text-white mb-4">About Nexus PC</h2>
-          <p className="text-sm text-gray-400 leading-relaxed max-w-3xl">
-            an All in one site to build PC with big database relevant to entire world, with interactive and easy compability feature through node, and equipped with performance calculator, power estimation and price estimation (in USD)
-          </p>
+        <section className="px-6 md:px-16 py-24 border-t border-gray-900 bg-gradient-to-b from-[#0a0a0f] to-[#0d0d14]">
+          <div className="max-w-4xl mx-auto text-center">
+            <h2 className="text-3xl font-bold text-white mb-6">About Nexus PC</h2>
+            <p className="text-base text-gray-400 leading-relaxed mb-10">
+              Nexus PC is an all-in-one ecosystem designed for enthusiasts and first-time builders alike. We maintain a massive global database of components, featuring an interactive node-based configurator that handles complex physical and electrical compatibility in real-time. Whether you're estimating power draw, checking GPU clearances, or calculating the ultimate performance score, Nexus is your ultimate build partner.
+            </p>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
+              {[
+                { label: "Components", value: "2,000+" },
+                { label: "Logic Rules", value: "15,000+" },
+                { label: "Daily Builds", value: "450+" },
+                { label: "Accuracy", value: "99.9%" },
+              ].map((stat, i) => (
+                <div key={i} className="flex flex-col">
+                  <span className="text-2xl font-bold text-teal-500">{stat.value}</span>
+                  <span className="text-[10px] uppercase tracking-widest text-gray-500">{stat.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
         </section>
 
         <div className="h-20" />

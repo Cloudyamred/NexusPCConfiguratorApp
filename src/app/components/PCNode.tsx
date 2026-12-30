@@ -499,9 +499,15 @@ export const PCNode = memo(function PCNode({
           : port.label;
 
         return (
-          <div key={port.id} className="absolute" style={{ left: -6, top }}>
+          <div
+            key={port.id}
+            className="absolute group/port"
+            style={{ left: -14, top: top - 14, width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            onMouseDown={(e) => { e.stopPropagation(); onPortMouseDown(id, port.id, "left", e); }}
+            onMouseUp={(e) => { e.stopPropagation(); onPortMouseUp(id, port.id, "left"); }}
+          >
             <div
-              className="w-3 h-3 rounded-full cursor-crosshair border-2 transition-all"
+              className="w-3 h-3 rounded-full cursor-crosshair border-2 transition-all group-hover/port:scale-125"
               style={{
                 borderColor: color,
                 background: state === "green" ? color : "#1a1a2e",
@@ -509,10 +515,8 @@ export const PCNode = memo(function PCNode({
                 boxShadow: state === "red-pulse" ? `0 0 8px ${color}88` : state === "green" ? `0 0 6px ${color}88` : "none",
                 animation: state === "red-pulse" ? "portPulse 1.5s ease-in-out infinite" : "none",
               }}
-              onMouseDown={(e) => { e.stopPropagation(); onPortMouseDown(id, port.id, "left", e); }}
-              onMouseUp={(e) => { e.stopPropagation(); onPortMouseUp(id, port.id, "left"); }}
             />
-            <span className="absolute left-4 top-0 text-[8px] text-gray-500 whitespace-nowrap pointer-events-none">
+            <span className="absolute left-6 top-1.5 text-[8px] text-gray-500 whitespace-nowrap pointer-events-none opacity-0 group-hover/port:opacity-100 transition-opacity">
               {portLabel}
             </span>
           </div>
@@ -528,9 +532,15 @@ export const PCNode = memo(function PCNode({
         const state = portStates[port.id];
 
         return (
-          <div key={port.id} className="absolute" style={{ right: -6, top }}>
+          <div
+            key={port.id}
+            className="absolute group/port"
+            style={{ right: -14, top: top - 14, width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            onMouseDown={(e) => { e.stopPropagation(); onPortMouseDown(id, port.id, "right", e); }}
+            onMouseUp={(e) => { e.stopPropagation(); onPortMouseUp(id, port.id, "right"); }}
+          >
             <div
-              className="w-3 h-3 rounded-full cursor-crosshair border-2 transition-all"
+              className="w-3 h-3 rounded-full cursor-crosshair border-2 transition-all group-hover/port:scale-125"
               style={{
                 borderColor: color,
                 background: state === "green" ? color : "#1a1a2e",
@@ -538,10 +548,8 @@ export const PCNode = memo(function PCNode({
                 boxShadow: state === "red-pulse" ? `0 0 8px ${color}88` : state === "green" ? `0 0 6px ${color}88` : "none",
                 animation: state === "red-pulse" ? "portPulse 1.5s ease-in-out infinite" : "none",
               }}
-              onMouseDown={(e) => { e.stopPropagation(); onPortMouseDown(id, port.id, "right", e); }}
-              onMouseUp={(e) => { e.stopPropagation(); onPortMouseUp(id, port.id, "right"); }}
             />
-            <span className="absolute right-4 top-0 text-[8px] text-gray-500 whitespace-nowrap pointer-events-none">
+            <span className="absolute right-6 top-1.5 text-[8px] text-gray-500 whitespace-nowrap pointer-events-none opacity-0 group-hover/port:opacity-100 transition-opacity">
               {port.label}
             </span>
           </div>
