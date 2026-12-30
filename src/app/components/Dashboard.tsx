@@ -197,14 +197,14 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
 
   return (
     <>
-      {/* Toggle button */}
+      {/* Toggle button — coral/orange pill */}
       <button
         onClick={onToggle}
-        className="absolute top-4 right-4 z-30 border rounded-lg p-2 transition-colors"
-        style={{ background: "var(--nx-card-solid)", borderColor: "var(--nx-border)" }}
+        className="absolute top-4 right-4 z-30 rounded-lg p-2.5 transition-all hover:brightness-110 shadow-lg"
+        style={{ background: "var(--nx-coral)" }}
         title={open ? "Hide Dashboard (D)" : "Show Dashboard (D)"}
       >
-        {open ? <ChevronRight className="w-4 h-4 text-[var(--nx-text-muted)]" /> : <ChevronLeft className="w-4 h-4 text-[var(--nx-text-muted)]" />}
+        {open ? <ChevronRight className="w-4 h-4 text-white" /> : <ChevronLeft className="w-4 h-4 text-white" />}
       </button>
 
       {/* Sidebar */}
@@ -214,11 +214,14 @@ export const Dashboard = memo(function Dashboard({ open, onToggle, buildResults,
         }`}
         style={{ width: 300, background: "var(--nx-panel)", borderLeft: "1px solid var(--nx-border)" }}
       >
-        <div className="p-4 space-y-4">
-          <h2 className="text-sm font-bold tracking-[0.7px] uppercase flex items-center gap-2" style={{ color: "var(--nx-text)" }}>
+        <div className="p-4 space-y-6">
+          {/* Dashboard heading — vertically centered with the toggle button */}
+          <div className="flex items-center gap-2 h-[36px]">
             <Gauge className="w-4 h-4" style={{ color: "var(--nx-accent-bright)" }} />
-            Dashboard
-          </h2>
+            <span className="text-sm font-bold tracking-[0.7px] uppercase" style={{ color: "var(--nx-text)" }}>
+              Dashboard
+            </span>
+          </div>
 
           {/* Combined Summary (show when multiple builds) */}
           {buildResults.length > 1 && (
