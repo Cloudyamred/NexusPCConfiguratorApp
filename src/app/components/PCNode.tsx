@@ -2,7 +2,7 @@ import { memo, useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { motion, animate } from "motion/react";
 import {
   Cpu, Server, Monitor, Layers, HardDrive, Zap, Box, Fan,
-  Keyboard, Mouse, Palette, ChevronDown, X, Wifi,
+  Keyboard, Mouse, Palette, ChevronDown, X, Wifi, Trash2,
 } from "lucide-react";
 import { getComponentsByCategory, getComponentById, type ComponentData } from "./store";
 
@@ -341,6 +341,7 @@ interface PCNodeProps {
   onDragStart: (nodeId: string, e: React.MouseEvent) => void;
   onPortMouseDown: (nodeId: string, portId: string, side: "left" | "right", e: React.MouseEvent) => void;
   onPortMouseUp: (nodeId: string, portId: string, side: "left" | "right") => void;
+  onDisconnectPort?: (nodeId: string, portId: string) => void;
   portStates: Record<string, string>;
   connectedSpecs?: ConnectedSpecs;
   isDragging?: boolean;
@@ -361,6 +362,7 @@ export const PCNode = memo(function PCNode({
   onDragStart,
   onPortMouseDown,
   onPortMouseUp,
+  onDisconnectPort,
   portStates,
   connectedSpecs,
   isDragging,
@@ -548,7 +550,7 @@ export const PCNode = memo(function PCNode({
             onClick={(e) => { e.stopPropagation(); onDelete(id); }}
             className="text-gray-600 hover:text-red-400 transition-colors p-1"
           >
-            <X className="w-3.5 h-3.5" />
+            <Trash2 className="w-3.5 h-3.5" />
           </button>
         </div>
 
@@ -708,6 +710,7 @@ export const PCNode = memo(function PCNode({
           ? "GPU (iGPU)"
           : port.label;
         const isPortHaloed = tutorialHalo === "ports" && tutorialHaloPortIds?.includes(port.id);
+        const isConnected = state === "green";
 
         return (
           <div
@@ -739,6 +742,28 @@ export const PCNode = memo(function PCNode({
             >
               {portLabel}
             </span>
+            {/* Disconnect button — appears on hover when connected */}
+            {isConnected && onDisconnectPort && (
+              <button
+                className="absolute opacity-0 group-hover/port:opacity-100 transition-opacity rounded-full flex items-center justify-center"
+                style={{
+                  width: 14, height: 14,
+                  right: -16, top: -2,
+                  background: "rgba(239,68,68,0.85)",
+                  border: "1px solid #022d38",
+                  zIndex: 2,
+                  cursor: "pointer",
+                }}
+                title="Disconnect"
+                onMouseDown={(e) => {
+                  e.stopPropagation();
+                  e.preventDefault();
+                  onDisconnectPort(id, port.id);
+                }}
+              >
+                <X className="w-2 h-2 text-white" />
+              </button>
+            )}
           </div>
         );
       })}
@@ -751,6 +776,7 @@ export const PCNode = memo(function PCNode({
         const color = getPortColor(port.type, portStates[port.id]);
         const state = portStates[port.id];
         const isPortHaloed = tutorialHalo === "ports" && tutorialHaloPortIds?.includes(port.id);
+        const isConnected = state === "green";
 
         return (
           <div
@@ -781,6 +807,28 @@ export const PCNode = memo(function PCNode({
             >
               {port.label}
             </span>
+            {/* Disconnect button — appears on hover when connected */}
+            {isConnected && onDisconnectPort && (
+              <button
+                className="absolute opacity-0 group-hover/port:opacity-100 transition-opacity rounded-full flex items-center justify-center"
+                style={{
+                  width: 14, height: 14,
+                  left: -16, top: -2,
+                  background: "rgba(239,68,68,0.85)",
+                  border: "1px solid #022d38",
+                  zIndex: 2,
+                  cursor: "pointer",
+                }}
+                title="Disconnect"
+                onMouseDown={(e) => {
+                  e.stopPropagation();
+                  e.preventDefault();
+                  onDisconnectPort(id, port.id);
+                }}
+              >
+                <X className="w-2 h-2 text-white" />
+              </button>
+            )}
           </div>
         );
       })}

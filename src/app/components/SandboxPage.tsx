@@ -786,6 +786,26 @@ export function SandboxPage() {
     triggerCalculation();
   }, [triggerCalculation, pushUndo]);
 
+  // ── Disconnect a port (remove the edge connected to nodeId:portId) ──
+  const handleDisconnectPort = useCallback((nodeId: string, portId: string) => {
+    pushUndo();
+    setEdges((prev) =>
+      prev.filter((e) => {
+        const matchSource = e.sourceNodeId === nodeId && e.sourcePortId === portId;
+        const matchTarget = e.targetNodeId === nodeId && e.targetPortId === portId;
+        return !matchSource && !matchTarget;
+      })
+    );
+    triggerCalculation();
+  }, [triggerCalculation, pushUndo]);
+
+  // ── Delete an edge by ID (for clicking edges on SVG) ──
+  const handleDeleteEdge = useCallback((edgeId: string) => {
+    pushUndo();
+    setEdges((prev) => prev.filter((e) => e.id !== edgeId));
+    triggerCalculation();
+  }, [triggerCalculation, pushUndo]);
+
   // ── Screen to canvas coords ──
   const screenToCanvas = useCallback(
     (sx: number, sy: number) => {
@@ -1651,15 +1671,14 @@ export function SandboxPage() {
           : `M ${other.x} ${other.y} C ${other.x + otherCtrlDx} ${other.y}, ${gpx + gpCtrlDx} ${gpy}, ${gpx} ${gpy}`;
 
         return (
-          <path
-            key={edge.id}
-            d={path}
-            fill="none"
-            stroke="#3b82f6"
-            strokeWidth={2}
-            strokeDasharray="4 2"
-            opacity={0.6}
-          />
+          <g key={edge.id} className="group/edge" style={{ cursor: "pointer" }}>
+            <path d={path} fill="none" stroke="transparent" strokeWidth={14}
+              onClick={(e) => { e.stopPropagation(); handleDeleteEdge(edge.id); }}
+              style={{ cursor: "pointer" }}
+            />
+            <path d={path} fill="none" stroke="#3b82f6" strokeWidth={2} strokeDasharray="4 2" opacity={0.6} className="pointer-events-none" />
+            <path d={path} fill="none" stroke="#ef4444" strokeWidth={3} opacity={0} className="pointer-events-none group-hover/edge:opacity-40 transition-opacity" />
+          </g>
         );
       }
 
@@ -1690,15 +1709,36 @@ export function SandboxPage() {
       }
 
       return (
-        <path
-          key={edge.id}
-          d={path}
-          fill="none"
-          stroke={stroke}
-          strokeWidth={2}
-          strokeDasharray={strokeDash}
-          opacity={0.7}
-        />
+        <g key={edge.id} className="group/edge" style={{ cursor: "pointer" }}>
+          {/* Invisible wider hit area for clicking */}
+          <path
+            d={path}
+            fill="none"
+            stroke="transparent"
+            strokeWidth={14}
+            onClick={(e) => { e.stopPropagation(); handleDeleteEdge(edge.id); }}
+            style={{ cursor: "pointer" }}
+          />
+          {/* Visible edge */}
+          <path
+            d={path}
+            fill="none"
+            stroke={stroke}
+            strokeWidth={2}
+            strokeDasharray={strokeDash}
+            opacity={0.7}
+            className="pointer-events-none"
+          />
+          {/* Hover highlight */}
+          <path
+            d={path}
+            fill="none"
+            stroke="#ef4444"
+            strokeWidth={3}
+            opacity={0}
+            className="pointer-events-none group-hover/edge:opacity-40 transition-opacity"
+          />
+        </g>
       );
     });
   }
@@ -1778,10 +1818,12 @@ export function SandboxPage() {
 
         {/* SVG edges */}
         <svg
-          className="absolute top-0 left-0 pointer-events-none overflow-visible"
-          style={{ width: 1, height: 1 }}
+          className="absolute top-0 left-0 overflow-visible"
+          style={{ width: 1, height: 1, pointerEvents: "none" }}
         >
-          {renderEdges()}
+          <g style={{ pointerEvents: "auto" }}>
+            {renderEdges()}
+          </g>
           {renderDrawingEdge()}
         </svg>
 
@@ -1800,6 +1842,7 @@ export function SandboxPage() {
                 onDragStart={handleNodeDragStart}
                 onPortMouseDown={handlePortMouseDown}
                 onPortMouseUp={handlePortMouseUp}
+                onDisconnectPort={handleDisconnectPort}
                 portStates={portStates[node.id] || {}}
                 connectedSpecs={nodeConnectedSpecs[node.id]}
                 tutorialHalo={haloInfo?.type}
