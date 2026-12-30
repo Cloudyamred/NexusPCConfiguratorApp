@@ -76,8 +76,7 @@ export function WelcomeBanner({ onDismiss }: WelcomeBannerProps) {
 
               {/* "NEXUS PC" label */}
               <motion.div
-                className="text-[10px] sm:text-xs font-bold tracking-[0.35em] uppercase mb-5 sm:mb-7"
-                style={{ color: "var(--nx-panel)" }}
+                className="text-base sm:text-xl font-bold tracking-[0.35em] uppercase text-white mb-6 sm:mb-8"
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.2, duration: 0.5, ease: "easeOut" }}
@@ -85,10 +84,10 @@ export function WelcomeBanner({ onDismiss }: WelcomeBannerProps) {
                 NEXUS PC
               </motion.div>
 
-              {/* Tagline — horizontal on desktop, stacked on mobile */}
-              <div className="flex flex-col sm:flex-row items-center gap-1 sm:gap-3 mb-8 sm:mb-10">
+              {/* Tagline — stacked & centered, all caps */}
+              <div className="flex flex-col items-center gap-0 mb-8 sm:mb-10">
                 <motion.span
-                  className="text-3xl sm:text-4xl font-semibold text-white leading-tight"
+                  className="text-[40px] sm:text-[48px] font-bold text-white leading-[1.1] uppercase"
                   style={{ fontFamily: "'Inter', sans-serif" }}
                   initial={{ opacity: 0, x: -20 }}
                   animate={{ opacity: 1, x: 0 }}
@@ -99,11 +98,11 @@ export function WelcomeBanner({ onDismiss }: WelcomeBannerProps) {
                     damping: 20,
                   }}
                 >
-                  Connect
+                  CONNECT
                 </motion.span>
 
                 <motion.span
-                  className="text-3xl sm:text-4xl text-white leading-tight"
+                  className="text-[52px] sm:text-[64px] text-white leading-[1.1] uppercase"
                   style={{
                     fontFamily: "'Jacquarda Bastarda 9', serif",
                   }}
@@ -116,11 +115,11 @@ export function WelcomeBanner({ onDismiss }: WelcomeBannerProps) {
                     damping: 18,
                   }}
                 >
-                  Your
+                  YOUR
                 </motion.span>
 
                 <motion.span
-                  className="text-3xl sm:text-4xl font-semibold text-white leading-tight"
+                  className="text-[40px] sm:text-[48px] font-bold text-white leading-[1.1] uppercase"
                   style={{ fontFamily: "'Inter', sans-serif" }}
                   initial={{ opacity: 0, x: 20 }}
                   animate={{ opacity: 1, x: 0 }}
@@ -131,18 +130,9 @@ export function WelcomeBanner({ onDismiss }: WelcomeBannerProps) {
                     damping: 20,
                   }}
                 >
-                  Power
+                  POWER
                 </motion.span>
               </div>
-
-              {/* Decorative line */}
-              <motion.div
-                className="w-12 h-px mb-8 sm:mb-10"
-                style={{ background: "linear-gradient(90deg, transparent, var(--nx-accent-bright), transparent)" }}
-                initial={{ scaleX: 0, opacity: 0 }}
-                animate={{ scaleX: 1, opacity: 1 }}
-                transition={{ delay: 0.75, duration: 0.6, ease: "easeOut" }}
-              />
 
               {/* Get Started button */}
               <motion.button
