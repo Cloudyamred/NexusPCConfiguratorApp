@@ -148,6 +148,7 @@ export function CanvasContextMenu({ x, y, onClose, onAddNode, onLoadTemplate }: 
         className="fixed z-50 bg-[#1a1a2e] border border-gray-700 rounded-lg shadow-2xl py-1 min-w-[180px]"
         style={{ left: clampedX, top: clampedY }}
         onMouseLeave={() => setOpenSubMenu(null)}
+        onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Component items with submenus */}
         {menuItems.map((item) => (

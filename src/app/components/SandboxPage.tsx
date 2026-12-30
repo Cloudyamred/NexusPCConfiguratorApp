@@ -202,7 +202,7 @@ export function SandboxPage() {
     // Initialize all ports with defaults
     nodes.forEach((node) => {
       states[node.id] = {};
-      const ports = getNodePorts(node.category);
+      const ports = getNodePorts(node.category, node.subType);
       ports.forEach((port) => {
         let portType = port.type;
         // iGPU override: if this is a motherboard with iGPU CPU, GPU port becomes accessory
@@ -222,13 +222,13 @@ export function SandboxPage() {
         const srcNode = nodes.find((n) => n.id === edge.sourceNodeId);
         const tgtNode = nodes.find((n) => n.id === edge.targetNodeId);
         if (srcNode) {
-          const port = getNodePorts(srcNode.category).find((p) => p.id === edge.sourcePortId);
+          const port = getNodePorts(srcNode.category, srcNode.subType).find((p) => p.id === edge.sourcePortId);
           if (states[edge.sourceNodeId]) {
             states[edge.sourceNodeId][edge.sourcePortId] = port?.type === "mandatory" ? "red-dash" : "blue-dash";
           }
         }
         if (tgtNode) {
-          const port = getNodePorts(tgtNode.category).find((p) => p.id === edge.targetPortId);
+          const port = getNodePorts(tgtNode.category, tgtNode.subType).find((p) => p.id === edge.targetPortId);
           if (states[edge.targetNodeId]) {
             states[edge.targetNodeId][edge.targetPortId] = port?.type === "mandatory" ? "red-dash" : "blue-dash";
           }
@@ -238,14 +238,14 @@ export function SandboxPage() {
         const srcNode = nodes.find((n) => n.id === edge.sourceNodeId);
         const tgtNode = nodes.find((n) => n.id === edge.targetNodeId);
         if (srcNode) {
-          const port = getNodePorts(srcNode.category).find((p) => p.id === edge.sourcePortId);
+          const port = getNodePorts(srcNode.category, srcNode.subType).find((p) => p.id === edge.sourcePortId);
           if (states[edge.sourceNodeId] && port?.type === "mandatory") {
             const hasComp = !!nodeComponentMapRef.current[edge.sourceNodeId] && !!nodeComponentMapRef.current[edge.targetNodeId];
             states[edge.sourceNodeId][edge.sourcePortId] = hasComp ? "green" : "red-pulse";
           }
         }
         if (tgtNode) {
-          const port = getNodePorts(tgtNode.category).find((p) => p.id === edge.targetPortId);
+          const port = getNodePorts(tgtNode.category, tgtNode.subType).find((p) => p.id === edge.targetPortId);
           if (states[edge.targetNodeId] && port?.type === "mandatory") {
             const hasComp = !!nodeComponentMapRef.current[edge.sourceNodeId] && !!nodeComponentMapRef.current[edge.targetNodeId];
             states[edge.targetNodeId][edge.targetPortId] = hasComp ? "green" : "red-pulse";
@@ -454,23 +454,35 @@ export function SandboxPage() {
       const cy = (-panOffset.y + window.innerHeight / 2) / zoom;
 
       const moboId = addNode("motherboard", formFactor, { x: cx, y: cy });
-      const cpuId = addNode("cpu", undefined, { x: cx - 340, y: cy - 140 });
-      const ramId = addNode("ram", undefined, { x: cx - 340, y: cy });
-      const gpuId = addNode("gpu", undefined, { x: cx - 340, y: cy + 140 });
-      const storageId = addNode("storage", undefined, { x: cx - 340, y: cy + 280 });
-      const caseId = addNode("case", undefined, { x: cx + 340, y: cy - 70 });
-      const psuId = addNode("psu", undefined, { x: cx + 340, y: cy + 130 });
-      const coolerId = addNode("cpu_cooler", undefined, { x: cx - 640, y: cy - 140 });
+      const cpuId = addNode("cpu", undefined, { x: cx - 340, y: cy - 100 });
+      const ramId = addNode("ram", undefined, { x: cx - 340, y: cy + 40 });
+      const storageId = addNode("storage", undefined, { x: cx - 340, y: cy + 180 });
 
       const newEdges: EdgeState[] = [
         { id: `e-${cpuId}-${moboId}`, sourceNodeId: cpuId, sourcePortId: "cpu-mobo", targetNodeId: moboId, targetPortId: "mobo-cpu", compatible: null },
         { id: `e-${ramId}-${moboId}`, sourceNodeId: ramId, sourcePortId: "ram-mobo", targetNodeId: moboId, targetPortId: "mobo-ram", compatible: null },
-        { id: `e-${gpuId}-${moboId}`, sourceNodeId: gpuId, sourcePortId: "gpu-mobo", targetNodeId: moboId, targetPortId: "mobo-gpu", compatible: null },
         { id: `e-${storageId}-${moboId}`, sourceNodeId: storageId, sourcePortId: "storage-mobo", targetNodeId: moboId, targetPortId: "mobo-storage", compatible: null },
-        { id: `e-${moboId}-${caseId}`, sourceNodeId: moboId, sourcePortId: "mobo-case", targetNodeId: caseId, targetPortId: "case-mobo", compatible: null },
-        { id: `e-${moboId}-${psuId}`, sourceNodeId: moboId, sourcePortId: "mobo-psu", targetNodeId: psuId, targetPortId: "psu-mobo", compatible: null },
-        { id: `e-${coolerId}-${cpuId}`, sourceNodeId: coolerId, sourcePortId: "cooler-cpu", targetNodeId: cpuId, targetPortId: "cpu-cooler", compatible: null },
       ];
+
+      if (formFactor === "Micro PC") {
+        // Micro PC includes case+PSU+cooler. Only add GPU (low profile, accessory)
+        const gpuId = addNode("gpu", "low_profile", { x: cx - 340, y: cy + 320 });
+        newEdges.push(
+          { id: `e-${gpuId}-${moboId}`, sourceNodeId: gpuId, sourcePortId: "gpu-mobo", targetNodeId: moboId, targetPortId: "mobo-gpu", compatible: null },
+        );
+      } else {
+        // Standard build: add GPU, Case, PSU, CPU Cooler
+        const gpuId = addNode("gpu", undefined, { x: cx - 340, y: cy + 320 });
+        const caseId = addNode("case", undefined, { x: cx + 340, y: cy - 70 });
+        const psuId = addNode("psu", undefined, { x: cx + 340, y: cy + 130 });
+        const coolerId = addNode("cpu_cooler", undefined, { x: cx - 640, y: cy - 100 });
+        newEdges.push(
+          { id: `e-${gpuId}-${moboId}`, sourceNodeId: gpuId, sourcePortId: "gpu-mobo", targetNodeId: moboId, targetPortId: "mobo-gpu", compatible: null },
+          { id: `e-${moboId}-${caseId}`, sourceNodeId: moboId, sourcePortId: "mobo-case", targetNodeId: caseId, targetPortId: "case-mobo", compatible: null },
+          { id: `e-${moboId}-${psuId}`, sourceNodeId: moboId, sourcePortId: "mobo-psu", targetNodeId: psuId, targetPortId: "psu-mobo", compatible: null },
+          { id: `e-${coolerId}-${cpuId}`, sourceNodeId: coolerId, sourcePortId: "cooler-cpu", targetNodeId: cpuId, targetPortId: "cpu-cooler", compatible: null },
+        );
+      }
 
       setEdges((prev) => [...prev, ...newEdges]);
     },
@@ -569,22 +581,14 @@ export function SandboxPage() {
     [templates, components, addNode, panOffset, zoom, triggerCalculation]
   );
 
-  // ── Node dragging (with group support) ──
+  // ── Node dragging (individual node only) ──
   const handleNodeDragStart = useCallback((nodeId: string, e: React.MouseEvent) => {
     draggingNodeRef.current = nodeId;
     const currentNodes = nodesRef.current;
-    const currentEdges = edgesRef.current;
     const node = currentNodes.find((n) => n.id === nodeId);
     if (node) {
       dragStartRef.current = { mx: e.clientX, my: e.clientY, nx: node.x, ny: node.y };
-
-      // Find connected group and store all start positions
-      const group = findConnectedGroup(nodeId, currentEdges);
-      const groupNodes = currentNodes
-        .filter((n) => group.has(n.id))
-        .map((n) => ({ id: n.id, startX: n.x, startY: n.y }));
-
-      draggingGroupRef.current = { nodes: groupNodes };
+      draggingGroupRef.current = null;
     }
   }, []);
 
@@ -639,18 +643,17 @@ export function SandboxPage() {
 
   const handleCanvasMouseMove = useCallback(
     (e: React.MouseEvent) => {
-      // Node/group dragging
-      if (draggingNodeRef.current && draggingGroupRef.current) {
+      // Individual node dragging
+      if (draggingNodeRef.current) {
         const currentZoom = zoomRef.current;
         const dx = (e.clientX - dragStartRef.current.mx) / currentZoom;
         const dy = (e.clientY - dragStartRef.current.my) / currentZoom;
-        const groupNodes = draggingGroupRef.current.nodes;
+        const nodeId = draggingNodeRef.current;
 
         setNodes((prev) =>
           prev.map((n) => {
-            const groupNode = groupNodes.find((g) => g.id === n.id);
-            if (groupNode) {
-              return { ...n, x: groupNode.startX + dx, y: groupNode.startY + dy };
+            if (n.id === nodeId) {
+              return { ...n, x: dragStartRef.current.nx + dx, y: dragStartRef.current.ny + dy };
             }
             return n;
           })
@@ -844,8 +847,8 @@ export function SandboxPage() {
       const tgtNode = nodes.find((n) => n.id === edge.targetNodeId);
       if (!srcNode || !tgtNode) return null;
 
-      const srcPorts = getNodePorts(srcNode.category);
-      const tgtPorts = getNodePorts(tgtNode.category);
+      const srcPorts = getNodePorts(srcNode.category, srcNode.subType);
+      const tgtPorts = getNodePorts(tgtNode.category, tgtNode.subType);
       const hasSrcComp = !!srcNode.selectedComponentId;
       const hasTgtComp = !!tgtNode.selectedComponentId;
 
@@ -886,7 +889,7 @@ export function SandboxPage() {
     const srcNode = nodes.find((n) => n.id === drawingEdge.sourceNodeId);
     if (!srcNode) return null;
 
-    const srcPorts = getNodePorts(srcNode.category);
+    const srcPorts = getNodePorts(srcNode.category, srcNode.subType);
     const hasSrcComp = !!srcNode.selectedComponentId;
     const src = getPortPosition(srcNode, drawingEdge.sourcePortId, srcPorts, hasSrcComp);
     const tgt = { x: drawingEdge.mouseX, y: drawingEdge.mouseY };

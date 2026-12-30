@@ -71,18 +71,28 @@ export interface PortDef {
   side: "left" | "right";
 }
 
-export function getNodePorts(category: string): PortDef[] {
+export function getNodePorts(category: string, subType?: string): PortDef[] {
   const ports: PortDef[] = [];
   switch (category) {
     case "motherboard":
-      ports.push(
-        { id: "mobo-cpu", label: "CPU", type: "mandatory", side: "left" },
-        { id: "mobo-ram", label: "RAM", type: "mandatory", side: "left" },
-        { id: "mobo-gpu", label: "GPU", type: "mandatory", side: "left" },
-        { id: "mobo-storage", label: "Storage", type: "mandatory", side: "left" },
-        { id: "mobo-case", label: "Case", type: "mandatory", side: "right" },
-        { id: "mobo-psu", label: "PSU", type: "mandatory", side: "right" },
-      );
+      if (subType === "Micro PC") {
+        // Micro PC includes case + PSU + cooler, only needs CPU/RAM/GPU/Storage
+        ports.push(
+          { id: "mobo-cpu", label: "CPU", type: "mandatory", side: "left" },
+          { id: "mobo-ram", label: "RAM", type: "mandatory", side: "left" },
+          { id: "mobo-gpu", label: "GPU", type: "accessory", side: "left" },
+          { id: "mobo-storage", label: "Storage", type: "mandatory", side: "left" },
+        );
+      } else {
+        ports.push(
+          { id: "mobo-cpu", label: "CPU", type: "mandatory", side: "left" },
+          { id: "mobo-ram", label: "RAM", type: "mandatory", side: "left" },
+          { id: "mobo-gpu", label: "GPU", type: "mandatory", side: "left" },
+          { id: "mobo-storage", label: "Storage", type: "mandatory", side: "left" },
+          { id: "mobo-case", label: "Case", type: "mandatory", side: "right" },
+          { id: "mobo-psu", label: "PSU", type: "mandatory", side: "right" },
+        );
+      }
       break;
     case "cpu":
       ports.push(
@@ -206,7 +216,7 @@ export const PCNode = memo(function PCNode({
     [id, onComponentSelect]
   );
 
-  const ports = getNodePorts(category);
+  const ports = getNodePorts(category, subType);
   const leftPorts = ports.filter((p) => p.side === "left");
   const rightPorts = ports.filter((p) => p.side === "right");
 
