@@ -22,14 +22,7 @@ export const router = createBrowserRouter([
         path: "sandbox",
         loader: () => redirect("/"),
       },
-      {
-        path: "admin/images",
-        lazy: () => import("./components/ImageAdmin").then((m) => ({ Component: m.default })),
-      },
-      {
-        path: "admin/icecat",
-        lazy: () => import("./components/IcecatAdmin").then((m) => ({ Component: m.default })),
-      },
+
       {
         path: "*",
         lazy: () => import("./components/NotFound").then((m) => ({ Component: m.default })),

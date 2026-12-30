@@ -86,8 +86,8 @@ const iconMap: Record<string, React.ReactNode> = {
   router: <Wifi className="w-4 h-4" />,
 };
 
-// ── Category product images (Unsplash placeholders) ──
-const categoryImages: Record<string, string> = {
+// ── Category product images (Unsplash fallbacks — used when no bucket image matches) ──
+const categoryFallbacks: Record<string, string> = {
   cpu: "https://images.unsplash.com/photo-1619105277499-af55be513778?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxjb21wdXRlciUyMENQVSUyMHByb2Nlc3NvciUyMGlzb2xhdGVkJTIwZGFyayUyMGJhY2tncm91bmR8ZW58MXx8fHwxNzcyNTAwMzYxfDA&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
   motherboard: "https://images.unsplash.com/photo-1631642235713-a4a84b325f6b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtb3RoZXJib2FyZCUyMGNpcmN1aXQlMjBib2FyZCUyMHRlY2hub2xvZ3klMjBkYXJrfGVufDF8fHx8MTc3MjUwMDM3MHww&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
   gpu: "https://images.unsplash.com/photo-1623815145664-6b4b468ed7c8?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxncmFwaGljcyUyMGNhcmQlMjBHUFUlMjBpc29sYXRlZCUyMGRhcmslMjBiYWNrZ3JvdW5kfGVufDF8fHx8MTc3MjUwMDM2Mnww&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
@@ -104,6 +104,79 @@ const categoryImages: Record<string, string> = {
   router: "https://images.unsplash.com/photo-1767775776197-2696328efcfd?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHx3aWZpJTIwcm91dGVyJTIwaXNvbGF0ZWQlMjBkYXJrJTIwYmFja2dyb3VuZHxlbnwxfHx8fDE3NzI1MDAzNjZ8MA&ixlib=rb-4.1.0&q=80&w=400&utm_source=figma&utm_medium=referral",
 };
 
+// ── Variant image store (loaded from Supabase Storage bucket) ──
+// Keys are filename stems like "cpu_intel", "motherboard_atx", "ram_ddr5"
+const variantImages: Record<string, string> = {};
+
+// ── Spec → image key mapping ──
+// Given a component's category + specs, derives the best variant key.
+const _norm = (s: string) => s.toLowerCase().replace(/[\s-]+/g, "_");
+
+function getImageKeyForComponent(category: string, comp?: ComponentData | null): string {
+  if (!comp) return category;
+  const s = comp.specs as Record<string, any>;
+
+  switch (category) {
+    case "cpu": {
+      const brand = _norm(comp.brand || "");
+      if (brand) return `cpu_${brand}`;
+      return s.socket?.startsWith("LGA") ? "cpu_intel" : "cpu_amd";
+    }
+    case "motherboard": {
+      const ff = s.form_factor;
+      if (ff) return `motherboard_${_norm(ff)}`;
+      return category;
+    }
+    case "gpu": {
+      const brand = _norm(comp.brand || "");
+      const sc = s.gpu_size_class;
+      if (brand && sc) return `gpu_${brand}_${_norm(sc)}`;
+      if (brand) return `gpu_${brand}`;
+      return category;
+    }
+    case "ram": {
+      const type = s.type;
+      if (type) return `ram_${_norm(type)}`;
+      return category;
+    }
+    case "storage": {
+      const type = s.type;
+      if (type) return `storage_${_norm(type)}`;
+      return category;
+    }
+    case "psu": {
+      const ff = s.form_factor;
+      if (ff) return `psu_${_norm(ff)}`;
+      return category;
+    }
+    case "case": {
+      const ffs: string[] = s.supported_mobo_form_factors || [];
+      if (ffs.includes("E-ATX")) return "case_full";
+      if (ffs.includes("ATX")) return "case_mid";
+      if (ffs.some((f: string) => f === "Mini ITX" || f === "Micro PC")) return "case_mini";
+      return category;
+    }
+    case "cpu_cooler": {
+      const type = s.type;
+      if (type) return `cpu_cooler_${_norm(type)}`;
+      return category;
+    }
+    default:
+      return category;
+  }
+}
+
+/**
+ * Resolve the best image URL for a component.
+ * Priority: variant image from bucket → category bucket image → Unsplash fallback
+ */
+export function getComponentImageUrl(category: string, comp?: ComponentData | null): string | undefined {
+  const variantKey = getImageKeyForComponent(category, comp);
+  return variantImages[variantKey]
+    || variantImages[category]
+    || categoryFallbacks[category];
+}
+
 // ── Load custom images from Supabase Storage (overrides Unsplash fallbacks) ──
 let _storageImagesFetched = false;
 const _storageImageListeners = new Set<() => void>();
@@ -113,14 +186,15 @@ export function notifyImageUpdate() {
   _storageImageListeners.forEach((fn) => fn());
 }
 
-/** Merge storage URLs into categoryImages (called once on startup + after uploads) */
+/** Merge storage URLs into variantImages (called once on startup + after uploads) */
 export async function refreshCategoryImages() {
   try {
     const storageUrls = await getAllProductImages();
     if (storageUrls && typeof storageUrls === "object") {
-      Object.entries(storageUrls).forEach(([cat, url]) => {
-        if (url) categoryImages[cat] = url;
+      Object.entries(storageUrls).forEach(([key, url]) => {
+        if (url) variantImages[key] = url;
       });
+      console.log(`Loaded ${Object.keys(storageUrls).length} variant images from bucket:`, Object.keys(storageUrls));
       notifyImageUpdate();
     }
   } catch (err) {
@@ -413,7 +487,7 @@ export const IMAGE_OFFSET = 226;
 
 /** Whether a category has a product image available (fallback or custom) */
 export function categoryHasImage(category: string): boolean {
-  return !!categoryImages[category];
+  return !!categoryFallbacks[category] || !!variantImages[category];
 }
 
 /** Compute the port-zone height (used for port spacing inside the node) */
@@ -661,8 +735,8 @@ export const PCNode = memo(function PCNode({
           className="px-3 py-2"
           style={{ boxShadow: "inset 0 2px 6px rgba(0,0,0,0.2)" }}
         >
-          {/* Category product image */}
-          {selectedComp && categoryImages[category] && (
+          {/* Category product image — spec-aware variant lookup */}
+          {selectedComp && getComponentImageUrl(category, selectedComp) && (
             <div
               className="mb-2 rounded-lg overflow-hidden relative group/img cursor-pointer"
               style={{
@@ -673,7 +747,7 @@ export const PCNode = memo(function PCNode({
             >
               <div className="relative w-full" style={{ paddingBottom: "100%" }}>
                 <img
-                  src={categoryImages[category]}
+                  src={getComponentImageUrl(category, selectedComp)}
                   alt={selectedComp.name}
                   className="absolute inset-2 w-[calc(100%-16px)] h-[calc(100%-16px)] object-contain transition-transform duration-200 group-hover/img:scale-105"
                   loading="lazy"
@@ -827,7 +901,7 @@ export const PCNode = memo(function PCNode({
 
       {/* Left ports */}
       {leftPorts.map((port, i) => {
-        const hasImg = !!(selectedComp && categoryImages[category]);
+        const hasImg = !!(selectedComp && getComponentImageUrl(category, selectedComp));
         const totalHeight = getPortZoneHeight(!!selectedComp, hasImg);
         const spacing = totalHeight / (leftPorts.length + 1);
         const top = NODE_HEADER_HEIGHT + spacing * (i + 1);
@@ -902,7 +976,7 @@ export const PCNode = memo(function PCNode({
 
       {/* Right ports */}
       {rightPorts.map((port, i) => {
-        const hasImg = !!(selectedComp && categoryImages[category]);
+        const hasImg = !!(selectedComp && getComponentImageUrl(category, selectedComp));
         const totalHeight = getPortZoneHeight(!!selectedComp, hasImg);
         const spacing = totalHeight / (rightPorts.length + 1);
         const top = NODE_HEADER_HEIGHT + spacing * (i + 1);
@@ -981,7 +1055,7 @@ export const PCNode = memo(function PCNode({
       `}</style>
 
       {/* Lightbox — full-size image portal */}
-      {lightboxOpen && selectedComp && categoryImages[category] && createPortal(
+      {lightboxOpen && selectedComp && getComponentImageUrl(category, selectedComp) && createPortal(
         <AnimatePresence>
           <motion.div
             key="lightbox-backdrop"
@@ -1007,7 +1081,7 @@ export const PCNode = memo(function PCNode({
               onClick={(e) => e.stopPropagation()}
             >
               <img
-                src={categoryImages[category]}
+                src={getComponentImageUrl(category, selectedComp)}
                 alt={selectedComp.name}
                 className="w-full h-full object-contain p-6"
                 draggable={false}

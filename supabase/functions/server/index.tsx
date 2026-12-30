@@ -197,7 +197,7 @@ app.get("/make-server-6a3a96ed/rules", async (c) => {
   }
 });
 
-// ───────────────────────────────────────────────────────────
+// ───────────���───────────────────────────────────────────────
 // GET TEMPLATES
 // ─────────────────────────────────────────────────────────────
 app.get("/make-server-6a3a96ed/templates", async (c) => {
@@ -599,7 +599,7 @@ app.get("/make-server-6a3a96ed/product-images/:category", async (c) => {
 app.get("/make-server-6a3a96ed/product-images", async (c) => {
   try {
     const { data: files, error: listError } = await supabase.storage.from(BUCKET_NAME).list("", {
-      limit: 100,
+      limit: 200,
     });
 
     if (listError) {
@@ -611,25 +611,35 @@ app.get("/make-server-6a3a96ed/product-images", async (c) => {
       return c.json({ status: "ok", data: {} });
     }
 
-    // Filter to valid category image files
+    // Include ALL image files (not just category-only matches)
+    const imageExts = ["png", "jpg", "jpeg", "webp", "gif", "avif"];
     const imageFiles = files.filter((f: any) => {
-      const name = f.name;
-      return VALID_CATEGORIES.some((cat) => name.startsWith(cat + "."));
+      const ext = f.name.split(".").pop()?.toLowerCase();
+      return ext && imageExts.includes(ext);
     });
 
+    if (imageFiles.length === 0) {
+      return c.json({ status: "ok", data: {} });
+    }
+
     // Batch create signed URLs
+    const filenames = imageFiles.map((f: any) => f.name);
+    const { data: signedData, error: signError } = await supabase.storage
+      .from(BUCKET_NAME)
+      .createSignedUrls(filenames, 3600);
+
+    if (signError) {
+      console.log("Batch sign error:", signError);
+      return c.json({ status: "error", message: `Signing failed: ${signError.message}` }, 500);
+    }
+
+    // Key = filename without extension (e.g. "motherboard_atx", "cpu_intel")
     const result: Record<string, string> = {};
-    await Promise.all(
-      imageFiles.map(async (f: any) => {
-        const category = f.name.split(".")[0];
-        const { data: signedData } = await supabase.storage
-          .from(BUCKET_NAME)
-          .createSignedUrl(f.name, 3600);
-        if (signedData?.signedUrl) {
-          result[category] = signedData.signedUrl;
-        }
-      })
-    );
+    filenames.forEach((name: string, i: number) => {
+      const key = name.replace(/\.[^.]+$/, ""); // strip extension
+      const url = signedData?.[i]?.signedUrl;
+      if (url) result[key] = url;
+    });
 
     return c.json({ status: "ok", data: result });
   } catch (error) {
