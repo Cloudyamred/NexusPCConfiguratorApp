@@ -111,3 +111,45 @@ export async function renameProductFile(oldName: string, newName: string) {
   });
   return res.json();
 }
+
+// ── Image Catalog & Metadata ──
+
+export interface ImageCatalogItem {
+  filename: string;
+  signedUrl: string | null;
+  meta: { filename: string; brand: string; type: string; category: string } | null;
+}
+
+export async function getImageCatalog(): Promise<ImageCatalogItem[]> {
+  const res = await fetch(`${API}/product-image-catalog`, { method: "GET", headers });
+  const json = await res.json();
+  return json.status === "ok" ? json.data : [];
+}
+
+export async function saveImageMeta(
+  filename: string,
+  brand: string,
+  type: string,
+  category: string
+) {
+  const res = await fetch(`${API}/product-image-meta`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ filename, brand, type, category }),
+  });
+  return res.json();
+}
+
+export async function applyImageClassification(
+  filename: string,
+  brand: string,
+  type: string,
+  category: string
+) {
+  const res = await fetch(`${API}/product-image-apply`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ filename, brand, type, category }),
+  });
+  return res.json();
+}

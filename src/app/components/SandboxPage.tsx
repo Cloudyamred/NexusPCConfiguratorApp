@@ -559,10 +559,18 @@ export function SandboxPage() {
           gestureState.setDrawingEdge(null);
           return;
         }
+        // Check duplicate at the PORT level — the same router port can't connect twice,
+        // but different device ports on the same router CAN connect to the same group.
         const duplicate = currentEdges.some(
           (e) =>
-            (e.sourceNodeId === gestureState.drawingEdge!.sourceNodeId && e.targetNodeId === anchorNodeId) ||
-            (e.sourceNodeId === anchorNodeId && e.targetNodeId === gestureState.drawingEdge!.sourceNodeId)
+            (e.sourceNodeId === gestureState.drawingEdge!.sourceNodeId &&
+             e.sourcePortId === gestureState.drawingEdge!.sourcePortId &&
+             e.targetNodeId === anchorNodeId &&
+             e.targetPortId === "group-network") ||
+            (e.sourceNodeId === anchorNodeId &&
+             e.sourcePortId === "group-network" &&
+             e.targetNodeId === gestureState.drawingEdge!.sourceNodeId &&
+             e.targetPortId === gestureState.drawingEdge!.sourcePortId)
         );
         if (duplicate) {
           gestureState.setDrawingEdge(null);

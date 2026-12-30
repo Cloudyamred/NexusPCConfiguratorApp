@@ -197,7 +197,7 @@ app.get("/make-server-6a3a96ed/rules", async (c) => {
   }
 });
 
-// ───────────���─────────────────────────────────────────────────
+// ───────────���────────────────────────────────────────────────
 // GET TEMPLATES
 // ─────────────────────────────────────────────────────────────
 app.get("/make-server-6a3a96ed/templates", async (c) => {
@@ -545,7 +545,7 @@ app.delete("/make-server-6a3a96ed/builds/:id", async (c) => {
 // ─────────────────────────────────────────────────────────────
 // PRODUCT IMAGES — Upload / Get / List category images
 // Stored in Supabase Storage bucket
-// ─────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────��──────────────────
 
 const VALID_CATEGORIES = [
   "cpu", "motherboard", "gpu", "ram", "storage", "psu", "case",
@@ -690,6 +690,130 @@ app.post("/make-server-6a3a96ed/product-images-rename", async (c) => {
     return c.json({ status: "ok", oldName, newName });
   } catch (error) {
     return c.json({ status: "error", message: `Rename failed: ${error}` }, 500);
+  }
+});
+
+// ── Image catalog: list all files with signed URLs ──
+app.get("/make-server-6a3a96ed/product-image-catalog", async (c) => {
+  try {
+    const { data: files, error } = await supabase.storage.from(BUCKET_NAME).list("", { limit: 200 });
+    if (error) return c.json({ status: "error", message: error.message }, 500);
+    const items: any[] = [];
+    const filenames = (files || []).filter((f: any) => f.name && !f.name.startsWith(".")).map((f: any) => f.name);
+    if (filenames.length === 0) return c.json({ status: "ok", data: [] });
+
+    // Get signed URLs for all files
+    const { data: signedData, error: signError } = await supabase.storage
+      .from(BUCKET_NAME)
+      .createSignedUrls(filenames, 3600);
+    if (signError) return c.json({ status: "error", message: signError.message }, 500);
+
+    // Get all metadata from KV
+    const metaEntries = await kv.getByPrefix("img-meta:");
+
+    const metaMap: Record<string, any> = {};
+    if (Array.isArray(metaEntries)) {
+      metaEntries.forEach((entry: any) => {
+        if (entry && entry.filename) metaMap[entry.filename] = entry;
+      });
+    }
+
+    filenames.forEach((name: string, i: number) => {
+      const signed = signedData?.[i];
+      items.push({
+        filename: name,
+        signedUrl: signed?.signedUrl || null,
+        meta: metaMap[name] || null,
+      });
+    });
+
+    return c.json({ status: "ok", data: items });
+  } catch (error) {
+    return c.json({ status: "error", message: `Catalog failed: ${error}` }, 500);
+  }
+});
+
+// ── Save image metadata to KV ──
+app.post("/make-server-6a3a96ed/product-image-meta", async (c) => {
+  try {
+    const { filename, brand, type, category } = await c.req.json();
+    if (!filename) return c.json({ status: "error", message: "filename required" }, 400);
+
+    const key = `img-meta:${filename}`;
+    const value = { filename, brand: brand || "", type: type || "", category: category || "" };
+    await kv.set(key, value);
+    console.log(`Saved image meta: ${key} → ${JSON.stringify(value)}`);
+    return c.json({ status: "ok", data: value });
+  } catch (error) {
+    return c.json({ status: "error", message: `Save meta failed: ${error}` }, 500);
+  }
+});
+
+// ── Get all image metadata from KV ──
+app.get("/make-server-6a3a96ed/product-image-meta", async (c) => {
+  try {
+    const entries = await kv.getByPrefix("img-meta:");
+    return c.json({ status: "ok", data: entries || [] });
+  } catch (error) {
+    return c.json({ status: "error", message: `Get meta failed: ${error}` }, 500);
+  }
+});
+
+// ── Apply classification: save meta + rename file to {category}.{ext} ──
+app.post("/make-server-6a3a96ed/product-image-apply", async (c) => {
+  try {
+    const { filename, brand, type, category } = await c.req.json();
+    if (!filename || !category) {
+      return c.json({ status: "error", message: "filename and category required" }, 400);
+    }
+
+    // Save metadata
+    const key = `img-meta:${filename}`;
+    const value = { filename, brand: brand || "", type: type || "", category };
+    await kv.set(key, value);
+
+    // Rename file to {category}.{ext}
+    const ext = filename.split(".").pop()?.toLowerCase() || "png";
+    const newName = `${category}.${ext}`;
+
+    if (filename !== newName) {
+      const { data: fileData, error: dlError } = await supabase.storage
+        .from(BUCKET_NAME)
+        .download(filename);
+      if (dlError || !fileData) {
+        return c.json({ status: "error", message: `Download '${filename}' failed: ${dlError?.message}` }, 500);
+      }
+
+      const mimeMap: Record<string, string> = {
+        png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
+        webp: "image/webp", gif: "image/gif", avif: "image/avif",
+      };
+      const contentType = mimeMap[ext] || "image/png";
+      const arrayBuffer = await fileData.arrayBuffer();
+
+      const { error: upError } = await supabase.storage
+        .from(BUCKET_NAME)
+        .upload(newName, new Uint8Array(arrayBuffer), { contentType, upsert: true });
+      if (upError) {
+        return c.json({ status: "error", message: `Upload '${newName}' failed: ${upError.message}` }, 500);
+      }
+
+      // Delete old file only if name actually changed
+      await supabase.storage.from(BUCKET_NAME).remove([filename]);
+
+      // Update meta key to new filename
+      await kv.del(key);
+      const newKey = `img-meta:${newName}`;
+      await kv.set(newKey, { ...value, filename: newName });
+
+      console.log(`Applied classification: '${filename}' → '${newName}' [${brand} / ${type} / ${category}]`);
+      return c.json({ status: "ok", oldName: filename, newName, meta: { ...value, filename: newName } });
+    }
+
+    console.log(`Applied classification (no rename): '${filename}' [${brand} / ${type} / ${category}]`);
+    return c.json({ status: "ok", oldName: filename, newName: filename, meta: value });
+  } catch (error) {
+    return c.json({ status: "error", message: `Apply failed: ${error}` }, 500);
   }
 });
 
