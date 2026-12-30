@@ -6,11 +6,12 @@ import { CanvasContextMenu } from "./CanvasContextMenu";
 import { useStore, getComponentById } from "./store";
 import { calculateBuild } from "./api";
 import { exportBuildPdf } from "./exportPdf";
-import { Maximize2, Keyboard, GripHorizontal, Wifi, ChevronDown, Plus } from "lucide-react";
+import { Maximize2, Keyboard, GripHorizontal, Wifi, ChevronDown, Plus, Undo2, Redo2 } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { WelcomeBanner } from "./WelcomeBanner";
 import { TutorialOverlay, TUTORIAL_STORAGE_KEY } from "./TutorialOverlay";
 import { useSoundFx } from "./useSoundFx";
+import { useHistory, type HistorySnapshot } from "./useHistory";
 
 // ── Edge type ──
 interface EdgeState {
@@ -177,6 +178,21 @@ export function SandboxPage() {
 
   // ── Sound effects ──
   const { sfxDrop, sfxZoom, sfxConnect } = useSoundFx();
+
+  // ── Undo / Redo ──
+  const { pushState, undo, redo, canUndo, canRedo } = useHistory();
+
+  /** Capture the current canvas state as a snapshot for the history stack */
+  const getSnapshot = useCallback((): HistorySnapshot => ({
+    nodes: nodesRef.current.map((n) => ({ ...n })),
+    edges: edgesRef.current.map((e) => ({ ...e })),
+    componentMap: { ...nodeComponentMapRef.current },
+  }), []);
+
+  /** Push current state onto history (call BEFORE mutations) */
+  const pushUndo = useCallback(() => {
+    pushState(getSnapshot());
+  }, [pushState, getSnapshot]);
 
   // Welcome banner + tutorial state
   const [showWelcome, setShowWelcome] = useState(true);
@@ -744,22 +760,24 @@ export function SandboxPage() {
   // ── Component select handler ──
   const handleComponentSelect = useCallback(
     (nodeId: string, componentId: string) => {
+      pushUndo();
       nodeComponentMapRef.current[nodeId] = componentId;
       setNodes((prev) =>
         prev.map((n) => (n.id === nodeId ? { ...n, selectedComponentId: componentId } : n))
       );
       triggerCalculation();
     },
-    [triggerCalculation]
+    [triggerCalculation, pushUndo]
   );
 
   // ── Node deletion ──
   const handleDeleteNode = useCallback((nodeId: string) => {
+    pushUndo();
     setNodes((prev) => prev.filter((n) => n.id !== nodeId));
     setEdges((prev) => prev.filter((e) => e.sourceNodeId !== nodeId && e.targetNodeId !== nodeId));
     delete nodeComponentMapRef.current[nodeId];
     triggerCalculation();
-  }, [triggerCalculation]);
+  }, [triggerCalculation, pushUndo]);
 
   // ── Screen to canvas coords ──
   const screenToCanvas = useCallback(
@@ -775,6 +793,7 @@ export function SandboxPage() {
   // ── Add node ──
   const addNode = useCallback(
     (category: string, subType?: string, canvasPos?: { x: number; y: number }, preselectedId?: string): string => {
+      pushUndo();
       const id = genId();
       const pos = canvasPos || { x: 400 + Math.random() * 300, y: 200 + Math.random() * 200 };
 
@@ -794,7 +813,7 @@ export function SandboxPage() {
       setNodes((prev) => [...prev, newNode]);
       return id;
     },
-    []
+    [pushUndo]
   );
 
   // ── Fit to view ──
@@ -848,6 +867,7 @@ export function SandboxPage() {
   // ── Load template ──
   const handleLoadTemplate = useCallback(
     (templateId: string) => {
+      pushUndo();
       if (!Array.isArray(templates)) {
         console.log("Templates not loaded yet or invalid format:", typeof templates, templates);
         return;
@@ -973,7 +993,7 @@ export function SandboxPage() {
         fitToView();
       }, 600);
     },
-    [templates, components, panOffset, zoom, triggerCalculation, fitToView]
+    [templates, components, panOffset, zoom, triggerCalculation, fitToView, pushUndo]
   );
 
   // ── Node dragging (individual node only) ──
@@ -1044,6 +1064,7 @@ export function SandboxPage() {
         }
 
         // All checks passed — create the edge
+        pushUndo();
         const newEdge: EdgeState = {
           id: `e-${drawingEdge.sourceNodeId}-${nodeId}-${Date.now()}`,
           sourceNodeId: drawingEdge.sourceNodeId,
@@ -1058,7 +1079,7 @@ export function SandboxPage() {
       }
       setDrawingEdge(null);
     },
-    [drawingEdge, triggerCalculation, sfxConnect]
+    [drawingEdge, triggerCalculation, sfxConnect, pushUndo]
   );
 
   // ── Mouse handlers ──
@@ -1167,12 +1188,43 @@ export function SandboxPage() {
     [contextMenu, addNode]
   );
 
+  // ── Restore snapshot (undo/redo) ──
+  const restoreSnapshot = useCallback((snapshot: HistorySnapshot) => {
+    setNodes(snapshot.nodes);
+    setEdges(snapshot.edges);
+    nodeComponentMapRef.current = { ...snapshot.componentMap };
+    triggerCalculation();
+  }, [triggerCalculation]);
+
+  const handleUndo = useCallback(() => {
+    const s = undo();
+    if (s) restoreSnapshot(s);
+  }, [undo, restoreSnapshot]);
+
+  const handleRedo = useCallback(() => {
+    const s = redo();
+    if (s) restoreSnapshot(s);
+  }, [redo, restoreSnapshot]);
+
   // ── Keyboard shortcuts ──
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Skip if user is typing in an input/select/dropdown
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      // Undo: Ctrl+Z / Cmd+Z
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
+        e.preventDefault();
+        handleUndo();
+        return;
+      }
+      // Redo: Ctrl+Shift+Z / Cmd+Shift+Z  OR  Ctrl+Y
+      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "z" && e.shiftKey || e.key.toLowerCase() === "y")) {
+        e.preventDefault();
+        handleRedo();
+        return;
+      }
 
       switch (e.key.toLowerCase()) {
         case "f": // Fit to view
@@ -1212,7 +1264,7 @@ export function SandboxPage() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [fitToView]);
+  }, [fitToView, handleUndo, handleRedo]);
 
   // ── Export (PDF) ──
   const handleExport = useCallback(() => {
@@ -1272,6 +1324,7 @@ export function SandboxPage() {
           return;
         }
 
+        pushUndo();
         const newEdge: EdgeState = {
           id: `e-${drawingEdge.sourceNodeId}-${anchorNodeId}-net-${Date.now()}`,
           sourceNodeId: drawingEdge.sourceNodeId,
@@ -1285,7 +1338,7 @@ export function SandboxPage() {
       }
       setDrawingEdge(null);
     },
-    [drawingEdge, sfxConnect]
+    [drawingEdge, sfxConnect, pushUndo]
   );
 
   // ── Group network port mouseDown (for edge creation from group → router) ──

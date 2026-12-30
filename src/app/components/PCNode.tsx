@@ -6,6 +6,66 @@ import {
 } from "lucide-react";
 import { getComponentsByCategory, getComponentById, type ComponentData } from "./store";
 
+// ── Human-readable spec labels ──
+const SPEC_LABELS: Record<string, string> = {
+  // CPU
+  socket: "Socket", cores: "Cores", threads: "Threads",
+  base_clock_ghz: "Base Clock (GHz)", boost_clock_ghz: "Boost (GHz)",
+  tdp_watts: "TDP (W)", max_tdp_watts: "Max TDP (W)",
+  has_igpu: "Integrated GPU", igpu_name: "iGPU",
+  memory_type: "Memory Type", pcie_gen: "PCIe Gen",
+  // Motherboard
+  form_factor: "Form Factor", chipset: "Chipset",
+  ram_slots: "RAM Slots", max_ram_gb: "Max RAM (GB)",
+  m2_slots: "M.2 Slots", pcie_x16_slots: "PCIe x16 Slots",
+  usb_ports: "USB Ports", has_wifi: "WiFi", has_bluetooth: "Bluetooth",
+  audio_codec: "Audio Codec", max_gpu_length_mm: "Max GPU (mm)",
+  gpu_size_class: "GPU Size Class",
+  included_psu_watts: "Included PSU (W)", included_cooler: "Incl. Cooler", included_case: "Incl. Case",
+  // GPU
+  vram_gb: "VRAM (GB)", vram_type: "VRAM Type",
+  length_mm: "Length (mm)", thickness_slots: "Thickness (slots)",
+  recommended_psu_watts: "Rec. PSU (W)", fan_count: "Fans",
+  base_clock_mhz: "Base Clock (MHz)", boost_clock_mhz: "Boost (MHz)",
+  // RAM
+  type: "Type", capacity_gb: "Capacity (GB)", sticks: "Sticks",
+  speed_mhz: "Speed (MHz)", latency: "Latency",
+  voltage: "Voltage (V)", height_mm: "Height (mm)",
+  // Storage
+  interface: "Interface", read_speed_mbps: "Read (MB/s)",
+  write_speed_mbps: "Write (MB/s)",
+  // PSU
+  wattage: "Wattage (W)", efficiency_rating: "Efficiency",
+  modular: "Modular", fan_size_mm: "Fan (mm)", depth_mm: "Depth (mm)",
+  // Case
+  supported_mobo_form_factors: "Mobo Support", supported_psu_form_factors: "PSU Support",
+  max_cooler_height_mm: "Max Cooler (mm)", max_fan_slots: "Fan Slots",
+  drive_bays_35: "3.5\" Bays", drive_bays_25: "2.5\" Bays", dimensions_mm: "Dimensions",
+  // CPU Cooler
+  tdp_rating_watts: "TDP Rating (W)", supported_sockets: "Sockets",
+  noise_dba: "Noise (dBA)", radiator_size_mm: "Radiator (mm)",
+  // Case Fan
+  size_mm: "Size (mm)", rpm_max: "Max RPM",
+  airflow_cfm: "Airflow (CFM)", quantity: "Quantity",
+  // RGB
+  led_count: "LEDs", software: "Software", connector: "Connector",
+  // Monitor
+  size_inches: "Size (in)", resolution: "Resolution", panel_type: "Panel",
+  refresh_rate_hz: "Refresh (Hz)", response_time_ms: "Response (ms)",
+  hdr: "HDR", adaptive_sync: "Adaptive Sync",
+  // Keyboard
+  switch: "Switch", layout: "Layout", connectivity: "Connectivity", rgb: "RGB",
+  // Mouse
+  dpi_max: "Max DPI", weight_g: "Weight (g)", sensor: "Sensor", buttons: "Buttons",
+  // Router
+  wifi_standard: "WiFi Standard", max_speed_mbps: "Max Speed (Mbps)",
+  frequency_bands: "Bands", ethernet_ports: "Ethernet Ports", range_sqft: "Range (sqft)",
+};
+
+function specLabel(key: string): string {
+  return SPEC_LABELS[key] || key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 // Icon map
 const iconMap: Record<string, React.ReactNode> = {
   cpu: <Cpu className="w-4 h-4" />,
@@ -311,6 +371,8 @@ export const PCNode = memo(function PCNode({
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [selectedComp, setSelectedComp] = useState<ComponentData | null>(null);
   const [filterBypassed, setFilterBypassed] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const nodeRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const wasDraggingRef = useRef(false);
@@ -329,6 +391,16 @@ export const PCNode = memo(function PCNode({
       document.removeEventListener("mousedown", handleOutside);
       document.removeEventListener("touchstart", handleOutside);
     };
+  }, [dropdownOpen]);
+
+  // Clear search when dropdown closes; auto-focus input when it opens
+  useEffect(() => {
+    if (!dropdownOpen) {
+      setSearchTerm("");
+    } else {
+      // Delay focus so the DOM has rendered the input
+      requestAnimationFrame(() => searchInputRef.current?.focus());
+    }
   }, [dropdownOpen]);
 
   // Spring drop-bounce effect when drag ends
@@ -525,7 +597,7 @@ export const PCNode = memo(function PCNode({
             </button>
             {dropdownOpen && (
               <div
-                className="absolute top-full left-0 right-0 mt-1 rounded-lg max-h-48 overflow-y-auto"
+                className="absolute top-full left-0 right-0 mt-1 rounded-lg overflow-hidden"
                 style={{
                   zIndex: 100,
                   background: "linear-gradient(180deg, #05404f, #022d38)",
@@ -533,30 +605,66 @@ export const PCNode = memo(function PCNode({
                   boxShadow: "0 8px 30px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05)",
                 }}
               >
-                {availableComponents.length === 0 ? (
-                  <div className="px-3 py-2 text-xs" style={{ color: "var(--nx-text-faint)" }}>
-                    {baseComponents.length > 0
-                      ? "No compatible components (check connections)"
-                      : "No components available"}
-                  </div>
-                ) : (
-                  availableComponents.map((comp) => (
-                    <button
-                      key={comp.id}
-                      onClick={(e) => { e.stopPropagation(); handleSelect(comp); }}
-                      className="w-full text-left px-3 py-2 text-xs transition-colors"
+                {/* Search input */}
+                {availableComponents.length > 3 && (
+                  <div className="px-2 pt-2 pb-1 sticky top-0" style={{ background: "#05404f" }}>
+                    <input
+                      ref={searchInputRef}
+                      type="text"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      onClick={(e) => e.stopPropagation()}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => e.stopPropagation()}
+                      placeholder="Search..."
+                      className="w-full px-2 py-1 rounded text-[11px] outline-none"
                       style={{
-                        borderBottom: "1px solid var(--nx-border)",
-                        background: selectedComp?.id === comp.id ? "rgba(0,128,128,0.15)" : "transparent",
+                        background: "rgba(0,0,0,0.3)",
+                        border: "1px solid var(--nx-border)",
+                        color: "var(--nx-text-secondary)",
                       }}
-                      onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(0,128,128,0.15)"; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.background = selectedComp?.id === comp.id ? "rgba(0,128,128,0.15)" : "transparent"; }}
-                    >
-                      <div className="text-white font-medium">{comp.name}</div>
-                      <div className="text-[10px]" style={{ color: "var(--nx-text-faint)" }}>{comp.brand} &middot; ${comp.price_usd}</div>
-                    </button>
-                  ))
+                    />
+                  </div>
                 )}
+                <div className="max-h-40 overflow-y-auto">
+                  {(() => {
+                    const term = searchTerm.toLowerCase().trim();
+                    const filtered = term
+                      ? availableComponents.filter(
+                          (c) =>
+                            c.name.toLowerCase().includes(term) ||
+                            c.brand.toLowerCase().includes(term)
+                        )
+                      : availableComponents;
+
+                    if (filtered.length === 0) {
+                      return (
+                        <div className="px-3 py-2 text-xs" style={{ color: "var(--nx-text-faint)" }}>
+                          {searchTerm ? "No matches" : baseComponents.length > 0
+                            ? "No compatible components (check connections)"
+                            : "No components available"}
+                        </div>
+                      );
+                    }
+
+                    return filtered.map((comp) => (
+                      <button
+                        key={comp.id}
+                        onClick={(e) => { e.stopPropagation(); handleSelect(comp); }}
+                        className="w-full text-left px-3 py-2 text-xs transition-colors"
+                        style={{
+                          borderBottom: "1px solid var(--nx-border)",
+                          background: selectedComp?.id === comp.id ? "rgba(0,128,128,0.15)" : "transparent",
+                        }}
+                        onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(0,128,128,0.15)"; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.background = selectedComp?.id === comp.id ? "rgba(0,128,128,0.15)" : "transparent"; }}
+                      >
+                        <div className="text-white font-medium">{comp.name}</div>
+                        <div className="text-[10px]" style={{ color: "var(--nx-text-faint)" }}>{comp.brand} &middot; ${comp.price_usd}</div>
+                      </button>
+                    ));
+                  })()}
+                </div>
               </div>
             )}
           </div>
@@ -570,7 +678,7 @@ export const PCNode = memo(function PCNode({
               </div>
               {Object.entries(selectedComp.specs).slice(0, 4).map(([key, val]) => (
                 <div key={key} className="flex justify-between text-[10px]">
-                  <span style={{ color: "#f59e0b" }}>{key.replace(/_/g, " ")}</span>
+                  <span style={{ color: "#f59e0b" }}>{specLabel(key)}</span>
                   <span className="text-right max-w-[120px] truncate text-white">
                     {typeof val === "boolean" ? (val ? "Yes" : "No") :
                      Array.isArray(val) ? val.join(", ") : String(val)}
