@@ -616,7 +616,7 @@ export const PCNode = memo(function PCNode({
                 borderColor: isPortHaloed ? undefined : color,
                 background: isPortHaloed ? "#022d38" : (state === "green" ? color : "#022d38"),
                 borderStyle: !isPortHaloed && (state === "red-dash" || state === "blue-dash") ? "dashed" : "solid",
-                boxShadow: isPortHaloed ? undefined : (state === "red-pulse" ? `0 0 8px ${color}88` : state === "green" ? `0 0 6px ${color}88` : "inset 0 1px 2px rgba(0,0,0,0.3)"),
+                boxShadow: isPortHaloed ? undefined : (state === "red-pulse" ? `0 0 8px ${color}88` : state === "green" ? `0 0 6px ${color}88` : `0 0 5px ${color}66`),
                 animation: isPortHaloed ? undefined : (state === "red-pulse" ? "portPulse 1.5s ease-in-out infinite" : "none"),
               }}
             />
@@ -650,7 +650,7 @@ export const PCNode = memo(function PCNode({
                 borderColor: isPortHaloed ? undefined : color,
                 background: isPortHaloed ? "#022d38" : (state === "green" ? color : "#022d38"),
                 borderStyle: !isPortHaloed && (state === "red-dash" || state === "blue-dash") ? "dashed" : "solid",
-                boxShadow: isPortHaloed ? undefined : (state === "red-pulse" ? `0 0 8px ${color}88` : state === "green" ? `0 0 6px ${color}88` : "inset 0 1px 2px rgba(0,0,0,0.3)"),
+                boxShadow: isPortHaloed ? undefined : (state === "red-pulse" ? `0 0 8px ${color}88` : state === "green" ? `0 0 6px ${color}88` : `0 0 5px ${color}66`),
                 animation: isPortHaloed ? undefined : (state === "red-pulse" ? "portPulse 1.5s ease-in-out infinite" : "none"),
               }}
             />

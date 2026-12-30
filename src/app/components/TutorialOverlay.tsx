@@ -80,10 +80,10 @@ export function TutorialOverlay({ step, onSkip }: TutorialOverlayProps) {
       {/* Inject global halo keyframes once */}
       <style>{HALO_CSS}</style>
 
-      {/* Minimal fixed pill — bottom-left, above AddPC popup */}
+      {/* Minimal fixed pill — top-center for better mobile visibility */}
       <div
-        className="fixed z-[300] select-none pointer-events-none"
-        style={{ bottom: "5.5rem", left: "1rem" }}
+        className="fixed z-[300] select-none pointer-events-none left-1/2 -translate-x-1/2"
+        style={{ top: "1rem" }}
       >
         <div
           className="flex items-center gap-2.5 px-3 py-1.5 rounded-full pointer-events-auto"
