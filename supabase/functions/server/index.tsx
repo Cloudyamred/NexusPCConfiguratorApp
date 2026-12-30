@@ -23,17 +23,20 @@ const supabase = createClient(
 
 const BUCKET_NAME = "make-6a3a96ed-product-images";
 
-// Idempotently create bucket on startup
+// Idempotently create bucket on startup — make it PUBLIC so images work without signed URLs
 (async () => {
   try {
     const { data: buckets } = await supabase.storage.listBuckets();
     const bucketExists = buckets?.some((bucket: any) => bucket.name === BUCKET_NAME);
     if (!bucketExists) {
-      const { error } = await supabase.storage.createBucket(BUCKET_NAME, { public: false });
+      const { error } = await supabase.storage.createBucket(BUCKET_NAME, { public: true });
       if (error) console.log("Bucket creation error:", error);
-      else console.log(`Bucket '${BUCKET_NAME}' created.`);
+      else console.log(`Bucket '${BUCKET_NAME}' created (public).`);
     } else {
-      console.log(`Bucket '${BUCKET_NAME}' already exists.`);
+      // Ensure existing bucket is public
+      const { error } = await supabase.storage.updateBucket(BUCKET_NAME, { public: true });
+      if (error) console.log("Bucket update error:", error);
+      else console.log(`Bucket '${BUCKET_NAME}' set to public.`);
     }
   } catch (e) {
     console.log("Bucket init error:", e);
@@ -197,7 +200,7 @@ app.get("/make-server-6a3a96ed/rules", async (c) => {
   }
 });
 
-// ───────────���──────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────
 // GET TEMPLATES
 // ─────────────────────────────────────────────────────────────
 app.get("/make-server-6a3a96ed/templates", async (c) => {
@@ -215,7 +218,7 @@ app.get("/make-server-6a3a96ed/templates", async (c) => {
 
 // ─────────────────────────────────────────────────────────────
 // GET NODE CONNECTION MAP
-// ─────────────────────────────────────────────────────────────
+// ────────────────────────────────────��────────────────────────
 app.get("/make-server-6a3a96ed/node-map", async (c) => {
   try {
     const map = await kv.get("node_connection_map");
