@@ -646,44 +646,12 @@ export function SandboxPage() {
     setZoom(newZoom);
   }, [dashboardOpen]);
 
-  // ── Add form factor build ──
+  // ── Add form factor build (drops a single motherboard node for the user to build from) ──
   const handleAddFormFactor = useCallback(
     (formFactor: string) => {
       const cx = (-panOffset.x + window.innerWidth / 2) / zoom;
       const cy = (-panOffset.y + window.innerHeight / 2) / zoom;
-
-      const moboId = addNode("motherboard", formFactor, { x: cx, y: cy });
-      const cpuId = addNode("cpu", undefined, { x: cx - 340, y: cy - 100 });
-      const ramId = addNode("ram", undefined, { x: cx - 340, y: cy + 40 });
-      const storageId = addNode("storage", undefined, { x: cx - 340, y: cy + 180 });
-
-      const newEdges: EdgeState[] = [
-        { id: `e-${cpuId}-${moboId}`, sourceNodeId: cpuId, sourcePortId: "cpu-mobo", targetNodeId: moboId, targetPortId: "mobo-cpu", compatible: null },
-        { id: `e-${ramId}-${moboId}`, sourceNodeId: ramId, sourcePortId: "ram-mobo", targetNodeId: moboId, targetPortId: "mobo-ram", compatible: null },
-        { id: `e-${storageId}-${moboId}`, sourceNodeId: storageId, sourcePortId: "storage-mobo", targetNodeId: moboId, targetPortId: "mobo-storage", compatible: null },
-      ];
-
-      if (formFactor === "Micro PC") {
-        // Micro PC includes case+PSU+cooler. Only add GPU (low profile, accessory)
-        const gpuId = addNode("gpu", "low_profile", { x: cx - 340, y: cy + 320 });
-        newEdges.push(
-          { id: `e-${gpuId}-${moboId}`, sourceNodeId: gpuId, sourcePortId: "gpu-mobo", targetNodeId: moboId, targetPortId: "mobo-gpu", compatible: null },
-        );
-      } else {
-        // Standard build: add GPU, Case, PSU, CPU Cooler
-        const gpuId = addNode("gpu", undefined, { x: cx - 340, y: cy + 320 });
-        const caseId = addNode("case", undefined, { x: cx + 340, y: cy - 70 });
-        const psuId = addNode("psu", undefined, { x: cx + 340, y: cy + 130 });
-        const coolerId = addNode("cpu_cooler", undefined, { x: cx - 640, y: cy - 100 });
-        newEdges.push(
-          { id: `e-${gpuId}-${moboId}`, sourceNodeId: gpuId, sourcePortId: "gpu-mobo", targetNodeId: moboId, targetPortId: "mobo-gpu", compatible: null },
-          { id: `e-${moboId}-${caseId}`, sourceNodeId: moboId, sourcePortId: "mobo-case", targetNodeId: caseId, targetPortId: "case-mobo", compatible: null },
-          { id: `e-${moboId}-${psuId}`, sourceNodeId: moboId, sourcePortId: "mobo-psu", targetNodeId: psuId, targetPortId: "psu-mobo", compatible: null },
-          { id: `e-${coolerId}-${cpuId}`, sourceNodeId: coolerId, sourcePortId: "cooler-cpu", targetNodeId: cpuId, targetPortId: "cpu-cooler", compatible: null },
-        );
-      }
-
-      setEdges((prev) => [...prev, ...newEdges]);
+      addNode("motherboard", formFactor, { x: cx, y: cy });
     },
     [addNode, panOffset, zoom]
   );
@@ -701,14 +669,17 @@ export function SandboxPage() {
         return;
       }
 
-      // Clear all state
-      setNodes([]);
-      setEdges([]);
-      setGroupMeta({});
-      nodeComponentMapRef.current = {};
+      // Offset new template so it doesn't overlap existing nodes
+      const currentNodes = nodesRef.current;
+      let cx = (-panOffset.x + window.innerWidth / 2) / zoom;
+      let cy = (-panOffset.y + window.innerHeight / 2) / zoom;
 
-      const cx = (-panOffset.x + window.innerWidth / 2) / zoom;
-      const cy = (-panOffset.y + window.innerHeight / 2) / zoom;
+      if (currentNodes.length > 0) {
+        // Find the rightmost edge of existing nodes and place the new template to the right
+        let maxX = -Infinity;
+        currentNodes.forEach((n) => { maxX = Math.max(maxX, n.x + NODE_WIDTH); });
+        cx = maxX + 500;
+      }
 
       // Determine if this is a Micro PC layout
       const isMicroPC = template.layout === "micro_pc";
@@ -758,7 +729,7 @@ export function SandboxPage() {
         });
       });
 
-      setNodes(newNodes);
+      setNodes((prev) => [...prev, ...newNodes]);
 
       // Build edge definitions based on what nodes exist in the template
       const edgeDefs = [
@@ -795,16 +766,16 @@ export function SandboxPage() {
         }
       });
 
-      setEdges(newEdges);
+      setEdges((prev) => [...prev, ...newEdges]);
 
-      // Set group metadata with template name and matching category
+      // Set group metadata with template name and matching category (merge, don't replace)
       const moboNodeId = nodeIdMap["motherboard"];
       if (moboNodeId) {
         const categoryName = template.name === "Gaming" ? "Gaming"
           : template.name === "Workstation" ? "Workstation"
           : template.name === "Daily Use" ? "Daily Use"
           : "";
-        setGroupMeta({ [moboNodeId]: { name: template.name, category: categoryName } });
+        setGroupMeta((prev) => ({ ...prev, [moboNodeId]: { name: template.name, category: categoryName } }));
       }
 
       console.log(`Template "${templateId}" loaded: ${newNodes.length} nodes, ${newEdges.length} edges`);
