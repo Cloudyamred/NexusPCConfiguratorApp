@@ -1295,6 +1295,24 @@ export function SandboxPage() {
           </span>
         </div>
       )}
+
+      {/* Context menu */}
+      {contextMenu && (
+        <CanvasContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          onClose={() => setContextMenu(null)}
+          onAddNode={handleContextAddNode}
+          onLoadTemplate={handleLoadTemplate}
+        />
+      )}
+
+      {/* Add PC / Template buttons */}
+      <AddPCPopup
+        onAddFormFactor={handleAddFormFactor}
+        onLoadTemplate={handleLoadTemplate}
+        tutorialHalo={showTutorial && tutorialStep === 0}
+      />
     </div>
   );
 }
