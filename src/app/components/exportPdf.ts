@@ -121,17 +121,18 @@ function drawRadarChart(
   cx: number,
   cy: number,
   radius: number,
-  datasets: { values: [number, number, number]; color: RGB; fillAlpha?: number }[],
-  opts?: { showLabels?: boolean; showGrid?: boolean; labelSize?: number },
+  datasets: { values: [number, number, number]; color: RGB; fillAlpha?: number; strokeWidth?: number }[],
+  opts?: { showLabels?: boolean; showGrid?: boolean; labelSize?: number; gridColor?: RGB; gridOpacity?: number },
 ) {
-  const { showLabels = true, showGrid = true, labelSize = 6 } = opts || {};
+  const { showLabels = true, showGrid = true, labelSize = 6, gridColor = [0, 128, 128], gridOpacity = 0.35 } = opts || {};
 
   // Grid lines (concentric triangles at 20/40/60/80/100)
   if (showGrid) {
     const tiers = [20, 40, 60, 80, 100];
+    doc.setGState(doc.GState({ "stroke-opacity": gridOpacity }));
     for (const t of tiers) {
       const r = (t / 100) * radius;
-      doc.setDrawColor(255, 255, 255);
+      doc.setDrawColor(gridColor[0], gridColor[1], gridColor[2]);
       doc.setLineWidth(0.15);
 
       // Draw triangle for this tier
@@ -144,10 +145,11 @@ function drawRadarChart(
 
     // Axis lines from center to each vertex
     for (const a of AXIS_ANGLES) {
-      doc.setDrawColor(255, 255, 255);
+      doc.setDrawColor(gridColor[0], gridColor[1], gridColor[2]);
       doc.setLineWidth(0.15);
       doc.line(cx, cy, cx + Math.cos(a) * radius, cy + Math.sin(a) * radius);
     }
+    doc.setGState(doc.GState({ "stroke-opacity": 1 }));
   }
 
   // Data polygons
@@ -161,13 +163,12 @@ function drawRadarChart(
     const fillAlpha = ds.fillAlpha ?? 0.2;
     doc.setFillColor(ds.color[0], ds.color[1], ds.color[2]);
     doc.setGState(doc.GState({ opacity: fillAlpha }));
-    // Build path manually — jsPDF triangle
     doc.triangle(pts[0].x, pts[0].y, pts[1].x, pts[1].y, pts[2].x, pts[2].y, "F");
     doc.setGState(doc.GState({ opacity: 1 }));
 
     // Stroke outline
     doc.setDrawColor(ds.color[0], ds.color[1], ds.color[2]);
-    doc.setLineWidth(0.5);
+    doc.setLineWidth(ds.strokeWidth ?? 0.5);
     for (let i = 0; i < 3; i++) {
       const next = (i + 1) % 3;
       doc.line(pts[i].x, pts[i].y, pts[next].x, pts[next].y);
@@ -251,8 +252,6 @@ function drawDonutChart(
   for (const sl of slices) {
     const sliceAngle = (sl.value / total) * 2 * Math.PI;
     const segments = Math.max(4, Math.round(sliceAngle * 20));
-    const midR = (outerR + innerR) / 2;
-    const thickness = outerR - innerR;
 
     doc.setFillColor(sl.color[0], sl.color[1], sl.color[2]);
 
@@ -260,7 +259,6 @@ function drawDonutChart(
     for (let i = 0; i < segments; i++) {
       const a1 = currentAngle + (sliceAngle * i) / segments;
       const a2 = currentAngle + (sliceAngle * (i + 1)) / segments;
-      const aMid = (a1 + a2) / 2;
 
       // Outer points
       const ox1 = cx + Math.cos(a1) * outerR;
@@ -428,17 +426,45 @@ export async function exportBuildPdf({ buildResults, nodeComponentMap, allCompon
   // ═══════════════════════════════════════════
   // PER-BUILD CARDS (with radar + score ring + cost donut)
   // ═══════════════════════════════════════════
+
+  // Helper: draw a small lightning bolt icon
+  function drawBoltIcon(bx: number, by: number, size: number, color: RGB) {
+    doc.setFillColor(color[0], color[1], color[2]);
+    // Simple lightning bolt as a polygon path
+    const s = size;
+    doc.triangle(bx + s * 0.55, by, bx + s * 0.15, by + s * 0.55, bx + s * 0.45, by + s * 0.45, "F");
+    doc.triangle(bx + s * 0.45, by + s * 0.45, bx + s * 0.15, by + s * 0.55, bx + s * 0.35, by + s * 0.55, "F");
+    doc.triangle(bx + s * 0.35, by + s * 0.55, bx + s * 0.85, by + s * 0.05, bx + s * 0.55, by + s * 0.45, "F");
+  }
+
+  // Helper: draw a dollar circle icon
+  function drawDollarIcon(dcx: number, dcy: number, dr: number, color: RGB) {
+    doc.setDrawColor(color[0], color[1], color[2]);
+    doc.setLineWidth(0.4);
+    doc.circle(dcx, dcy, dr, "S");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(dr * 3);
+    setColor(doc, color);
+    doc.text("$", dcx, dcy + dr * 0.5, { align: "center" });
+  }
+
   buildResults.forEach((build, _bIdx) => {
     const r = build.result;
     const classified = classifyPerformance(r.performance, r.total_wattage, r.total_price_usd);
+    const resolvedComps = r.resolved_components || [];
+
+    // Build cost-by-category data
+    const byCat: Record<string, number> = {};
+    resolvedComps.forEach((c) => { byCat[c.category] = (byCat[c.category] || 0) + c.price_usd; });
+    const donutSlices = Object.entries(byCat)
+      .filter(([, v]) => v > 0)
+      .sort((a, b) => b[1] - a[1])
+      .map(([cat, value]) => ({ cat, value, color: COST_CAT_COLORS[cat] || [107, 114, 128] as RGB }));
 
     // Calculate card height
     const issueH = r.compatibility_issues.length > 0 ? 8 + r.compatibility_issues.length * 5 : 0;
-    // Resolved components for cost donut + per-build component list
-    const resolvedComps = r.resolved_components || [];
-    const compListH = resolvedComps.length * 10;
-    const cardBaseH = 80; // header + radar zone + power/price
-    const cardH = cardBaseH + issueH + Math.min(compListH, 60) + 8;
+    const methodologyH = 32;
+    const cardH = 82 + methodologyH + issueH;
 
     checkPageBreak(cardH + 6);
     drawRoundedRect(doc, margin, y, contentW, cardH, 3, C.cardBg);
@@ -464,165 +490,172 @@ export async function exportBuildPdf({ buildResults, nodeComponentMap, allCompon
       doc.text(build.category, margin + 6, y + 13);
     }
 
-    // ── Left zone: Score ring ──
-    const ringCx = margin + 28;
-    const ringCy = y + 32;
-    drawScoreRing(doc, ringCx, ringCy, 10, r.big_score);
+    // ────────────────────────────────────────
+    // CHARTS ROW — 3 equal columns
+    // ────────────────────────────────────────
+    const chartRowTop = y + 17;
+    const colW = (contentW - 12) / 3;
+    const chartCenterY = chartRowTop + 14;
+    const ringR = 11;
 
-    // Classified values below the ring
-    const valuesY = ringCy + 15;
+    // ── Col 1: Score ring + classified values to its right ──
+    const col1X = margin + 6;
+    const ringCx = col1X + ringR;
+    const ringCy = chartCenterY;
+    drawScoreRing(doc, ringCx, ringCy, ringR, r.big_score);
+
+    // Classified values stacked to the right of the ring
+    const valLabelX = ringCx + ringR + 4;
     const vals = [
       { label: "Gaming", value: classified.gaming, color: C.gaming },
       { label: "Work", value: classified.workstation, color: C.workstation },
       { label: "Daily", value: classified.daily, color: C.daily },
     ];
     vals.forEach((v, i) => {
-      const vx = margin + 8 + i * 16;
+      const vy = ringCy - 7 + i * 8;
       doc.setFont("helvetica", "bold");
       doc.setFontSize(8);
       setColor(doc, C.white);
-      doc.text(String(v.value), vx + 6, valuesY, { align: "center" });
+      doc.text(String(v.value), valLabelX, vy + 2);
+      doc.setFont("helvetica", "normal");
       doc.setFontSize(5);
       setColor(doc, v.color);
-      doc.text(v.label, vx + 6, valuesY + 3.5, { align: "center" });
+      doc.text(v.label, valLabelX + 10, vy + 2);
     });
 
-    // ── Right zone: Radar chart ──
-    const radarCx = margin + contentW - 35;
-    const radarCy = y + 32;
-    const radarR = 18;
-    const strokeColor = accentColor;
-    drawRadarChart(doc, radarCx, radarCy, radarR, [
-      {
-        values: [classified.gaming, classified.workstation, classified.daily],
-        color: strokeColor,
-        fillAlpha: 0.25,
-      },
-    ], { labelSize: 5 });
-
-    // ── Middle zone: Cost donut ──
-    const donutCx = margin + contentW / 2;
-    const donutCy = y + 30;
-    const byCat: Record<string, number> = {};
-    resolvedComps.forEach((c) => {
-      byCat[c.category] = (byCat[c.category] || 0) + c.price_usd;
-    });
-    const donutSlices = Object.entries(byCat)
-      .filter(([, v]) => v > 0)
-      .sort((a, b) => b[1] - a[1])
-      .map(([cat, value]) => ({ value, color: COST_CAT_COLORS[cat] || [107, 114, 128] as RGB }));
+    // ── Col 2: Cost donut (same size as score ring) + legend to right ──
+    const col2X = margin + 6 + colW;
+    const donutCx = col2X + ringR;
+    const donutCy = chartCenterY;
 
     if (donutSlices.length > 0) {
-      drawDonutChart(doc, donutCx, donutCy, 10, 5.5, donutSlices);
+      drawDonutChart(doc, donutCx, donutCy, ringR, ringR * 0.55, donutSlices);
       // Total price in center
       doc.setFont("helvetica", "bold");
       doc.setFontSize(6);
       setColor(doc, C.green);
       doc.text(`$${r.total_price_usd.toLocaleString()}`, donutCx, donutCy + 1.5, { align: "center" });
 
-      // Legend dots
-      const legendY = donutCy + 14;
-      const topCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 6);
-      topCats.forEach(([cat, val], i) => {
-        const col = i % 2;
-        const row = Math.floor(i / 2);
-        const lx = donutCx - 18 + col * 24;
-        const ly = legendY + row * 4;
-        const color = COST_CAT_COLORS[cat] || [107, 114, 128] as RGB;
-        doc.setFillColor(color[0], color[1], color[2]);
-        doc.circle(lx, ly, 0.8, "F");
+      // Legend stacked to the right of donut
+      const legendX = donutCx + ringR + 3;
+      const topCats = donutSlices.slice(0, 5);
+      topCats.forEach((sl, i) => {
+        const ly = donutCy - 8 + i * 4.5;
+        doc.setFillColor(sl.color[0], sl.color[1], sl.color[2]);
+        doc.circle(legendX, ly, 0.8, "F");
         doc.setFont("helvetica", "normal");
         doc.setFontSize(4.5);
         setColor(doc, C.dimText);
-        doc.text(`${COST_CAT_LABELS[cat] || cat} $${val}`, lx + 2, ly + 0.8);
+        doc.text(`${COST_CAT_LABELS[sl.cat] || sl.cat} $${sl.value}`, legendX + 2, ly + 0.8);
       });
     }
 
-    // Separator
-    let cy = y + 55;
-    drawRoundedRect(doc, margin + 4, cy, contentW - 8, 0.2, 0.1, C.cardBg2);
-    cy += 3;
+    // ── Col 3: Radar chart (subtle teal grid, bright yellow triangle) ──
+    const col3X = margin + 6 + colW * 2;
+    const radarCx = col3X + colW / 2;
+    const radarCy = chartCenterY;
+    const radarR = ringR + 4;
+    const radarYellow: RGB = [255, 220, 30];
+    drawRadarChart(doc, radarCx, radarCy, radarR, [
+      {
+        values: [classified.gaming, classified.workstation, classified.daily],
+        color: radarYellow,
+        fillAlpha: 0.18,
+        strokeWidth: 1,
+      },
+    ], {
+      labelSize: 5,
+      gridColor: [0, 128, 128],
+      gridOpacity: 0.35,
+    });
 
-    // Power + Price row
+    // ────────────────────────────────────────
+    // POWER + PRICE ROW — big, with icons
+    // ────────────────────────────────────────
+    let cy = chartRowTop + 32;
+    drawRoundedRect(doc, margin + 4, cy, contentW - 8, 0.3, 0.15, C.cardBg2);
+    cy += 4;
+
+    const midX = margin + contentW / 2;
+
+    // Lightning bolt + Power
+    drawBoltIcon(margin + 10, cy - 0.5, 5, C.amber);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
     setColor(doc, C.dimText);
-    doc.text("Power", margin + 6, cy + 3);
+    doc.text("Power", margin + 17, cy + 3);
     doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
     setColor(doc, C.amber);
-    doc.text(`${r.total_wattage}W`, margin + 24, cy + 3);
+    doc.text(`${r.total_wattage}W`, margin + 34, cy + 4);
 
-    setColor(doc, C.dimText);
+    // Dollar circle + Price
+    drawDollarIcon(midX + 8, cy + 1.5, 2.5, C.green);
     doc.setFont("helvetica", "normal");
-    doc.text("Price", margin + 50, cy + 3);
+    doc.setFontSize(8);
+    setColor(doc, C.dimText);
+    doc.text("Price", midX + 14, cy + 3);
     doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
     setColor(doc, C.green);
-    doc.text(`$${r.total_price_usd.toLocaleString()}`, margin + 64, cy + 3);
+    doc.text(`$${r.total_price_usd.toLocaleString()}`, midX + 30, cy + 4);
 
-    cy += 7;
+    cy += 10;
 
-    // ── Component list with thumbnails ──
-    if (resolvedComps.length > 0) {
-      drawRoundedRect(doc, margin + 4, cy, contentW - 8, 0.2, 0.1, C.cardBg2);
-      cy += 2;
+    // ────────────────────────────────────────
+    // METHODOLOGY EXPLANATION (replaces component list)
+    // ────────────────────────────────────────
+    drawRoundedRect(doc, margin + 4, cy, contentW - 8, 0.2, 0.1, C.cardBg2);
+    cy += 3;
 
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(6);
+    setColor(doc, C.cyan);
+    doc.text("HOW THIS BUILD IS SCORED", margin + 6, cy + 3);
+    cy += 5;
+
+    const methodLines: { icon: string; label: string; color: RGB; text: string }[] = [
+      {
+        icon: "~", label: "Power",
+        color: C.amber,
+        text: "Sum of all component TDP values + ~15% system overhead (fans, chipset, storage controllers, VRM losses).",
+      },
+      {
+        icon: "*", label: "Score",
+        color: C.tealBright,
+        text: "Weighted composite of Gaming, Workstation, and Daily Use performance tiers (0-100 scale).",
+      },
+      {
+        icon: ">", label: "Radar",
+        color: radarYellow,
+        text: "Gaming: raw GPU+CPU benchmark scores. Work: price bracket efficiency (<$2k=100, >$5k=20). Daily: power efficiency (<200W=100, >1400W=20).",
+      },
+      {
+        icon: "$", label: "Donut",
+        color: C.green,
+        text: "Cost breakdown by category. Each slice = category total spend from market average retail prices.",
+      },
+    ];
+
+    methodLines.forEach((ml) => {
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(6);
-      setColor(doc, C.cyan);
-      doc.text("COMPONENTS", margin + 6, cy + 3);
-      cy += 5;
+      doc.setFontSize(5.5);
+      setColor(doc, ml.color);
+      doc.text(`${ml.icon} ${ml.label}`, margin + 7, cy + 2.5);
 
-      const maxComps = 6;
-      const shown = resolvedComps.slice(0, maxComps);
-      shown.forEach((comp) => {
-        // Try to draw thumbnail
-        const fullComp = allComponents.find((c) => c.id === comp.id);
-        const b64 = imageCache[comp.id];
-        const thumbSize = 6;
-        const rowH = 8;
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(5);
+      setColor(doc, C.faintText);
+      const maxLineW = contentW - 42;
+      const lines = doc.splitTextToSize(ml.text, maxLineW);
+      doc.text(lines.slice(0, 2), margin + 28, cy + 2.5);
+      cy += Math.max(6, lines.slice(0, 2).length * 3.5);
+    });
 
-        if (b64) {
-          try {
-            doc.addImage(b64, "JPEG", margin + 6, cy, thumbSize, thumbSize);
-          } catch {
-            // fallback: draw a colored square
-            const catColor = COST_CAT_COLORS[comp.category] || [100, 116, 139] as RGB;
-            drawRoundedRect(doc, margin + 6, cy, thumbSize, thumbSize, 1, catColor);
-          }
-        } else {
-          const catColor = COST_CAT_COLORS[comp.category] || [100, 116, 139] as RGB;
-          doc.setGState(doc.GState({ opacity: 0.3 }));
-          drawRoundedRect(doc, margin + 6, cy, thumbSize, thumbSize, 1, catColor);
-          doc.setGState(doc.GState({ opacity: 1 }));
-        }
-
-        // Component name
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(6);
-        setColor(doc, C.white);
-        const name = comp.name.length > 40 ? comp.name.slice(0, 38) + "…" : comp.name;
-        doc.text(name, margin + 14, cy + 3.5);
-
-        // Price
-        doc.setFont("helvetica", "bold");
-        setColor(doc, C.green);
-        doc.text(`$${comp.price_usd}`, pageW - margin - 6, cy + 3.5, { align: "right" });
-
-        cy += rowH;
-      });
-
-      if (resolvedComps.length > maxComps) {
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(5);
-        setColor(doc, C.faintText);
-        doc.text(`+${resolvedComps.length - maxComps} more components`, margin + 14, cy + 2);
-        cy += 4;
-      }
-    }
+    cy += 1;
 
     // Compatibility issues
     if (r.compatibility_issues.length > 0) {
-      cy += 1;
       drawRoundedRect(doc, margin + 4, cy, contentW - 8, 4 + r.compatibility_issues.length * 5, 2, [40, 10, 10]);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(6);
@@ -836,7 +869,7 @@ export async function exportBuildPdf({ buildResults, nodeComponentMap, allCompon
     if (!catOrder.includes(cat)) renderCategory(cat);
   });
 
-  // ═══════════════════════════════════════════
+  // ��══════════════════════════════════════════
   // NETWORK INFO
   // ═══════════════════════════════════════════
   if (networkInfo && networkInfo.maxSpeedMbps > 0) {
