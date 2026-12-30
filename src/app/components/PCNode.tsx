@@ -188,7 +188,7 @@ function filterByCompatibility(
       if (mobo.memory_type && s.memory_type !== mobo.memory_type) return false;
     }
 
-    // Motherboard ↔ CPU: socket + memory_type
+    // Motherboard ��� CPU: socket + memory_type
     if (category === "motherboard" && connected.cpu) {
       const cpu = connected.cpu;
       if (cpu.socket && s.socket !== cpu.socket) return false;
@@ -306,7 +306,24 @@ export const PCNode = memo(function PCNode({
   const [selectedComp, setSelectedComp] = useState<ComponentData | null>(null);
   const [filterBypassed, setFilterBypassed] = useState(false);
   const nodeRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const wasDraggingRef = useRef(false);
+
+  // Close dropdown when clicking/touching outside
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    function handleOutside(e: MouseEvent | TouchEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+    };
+  }, [dropdownOpen]);
 
   // Spring drop-bounce effect when drag ends
   useEffect(() => {
@@ -483,7 +500,7 @@ export const PCNode = memo(function PCNode({
           )}
 
           {/* Dropdown */}
-          <div className="relative">
+          <div className="relative" ref={dropdownRef}>
             <button
               onClick={(e) => { e.stopPropagation(); setDropdownOpen(!dropdownOpen); }}
               className="w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-xs transition-colors"
