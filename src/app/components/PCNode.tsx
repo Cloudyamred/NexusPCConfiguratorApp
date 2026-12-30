@@ -112,57 +112,76 @@ const variantImages: Record<string, string> = {};
 // Given a component's category + specs, derives the best variant key.
 const _norm = (s: string) => s.toLowerCase().replace(/[\s-]+/g, "_");
 
-function getImageKeyForComponent(category: string, comp?: ComponentData | null): string {
-  if (!comp) return category;
+function getImageKeysForComponent(category: string, comp?: ComponentData | null): string[] {
+  if (!comp) return [category];
   const s = comp.specs as Record<string, any>;
 
   switch (category) {
     case "cpu": {
       const brand = _norm(comp.brand || "");
-      if (brand) return `cpu_${brand}`;
-      return s.socket?.startsWith("LGA") ? "cpu_intel" : "cpu_amd";
+      const socket = _norm(s.socket || "");
+      const name = comp.name || "";
+      let tier = "";
+      if (brand === "intel") {
+        const m = name.match(/i(\d)/i);
+        if (m) tier = `i${m[1]}`;
+      } else if (brand === "amd") {
+        const m = name.match(/Ryzen\s*(\d)/i);
+        if (m) tier = `ryzen_${m[1]}`;
+      }
+      const keys: string[] = [];
+      if (brand && socket && tier) keys.push(`cpu_${brand}_${socket}_${tier}`);
+      if (brand && socket) keys.push(`cpu_${brand}_${socket}`);
+      if (brand) keys.push(`cpu_${brand}`);
+      return keys.length > 0 ? keys : [category];
     }
     case "motherboard": {
       const ff = s.form_factor;
-      if (ff) return `motherboard_${_norm(ff)}`;
-      return category;
+      if (ff) return [`motherboard_${_norm(ff)}`, category];
+      return [category];
     }
     case "gpu": {
       const brand = _norm(comp.brand || "");
       const sc = s.gpu_size_class;
-      if (brand && sc) return `gpu_${brand}_${_norm(sc)}`;
-      if (brand) return `gpu_${brand}`;
-      return category;
+      const keys: string[] = [];
+      if (brand && sc) {
+        keys.push(`gpu_${brand}_${_norm(sc)}`);
+        // three_fan fallback → two_fan; low_profile fallback → one_fan
+        if (sc === "three_fan") keys.push(`gpu_${brand}_two_fan`);
+        if (sc === "low_profile") keys.push(`gpu_${brand}_one_fan`);
+      }
+      if (brand) keys.push(`gpu_${brand}`);
+      return keys.length > 0 ? keys : [category];
     }
     case "ram": {
       const type = s.type;
-      if (type) return `ram_${_norm(type)}`;
-      return category;
+      if (type) return [`ram_${_norm(type)}`, category];
+      return [category];
     }
     case "storage": {
       const type = s.type;
-      if (type) return `storage_${_norm(type)}`;
-      return category;
+      if (type) return [`storage_${_norm(type)}`, category];
+      return [category];
     }
     case "psu": {
       const ff = s.form_factor;
-      if (ff) return `psu_${_norm(ff)}`;
-      return category;
+      if (ff) return [`psu_${_norm(ff)}`, category];
+      return [category];
     }
     case "case": {
       const ffs: string[] = s.supported_mobo_form_factors || [];
-      if (ffs.includes("E-ATX")) return "case_full";
-      if (ffs.includes("ATX")) return "case_mid";
-      if (ffs.some((f: string) => f === "Mini ITX" || f === "Micro PC")) return "case_mini";
-      return category;
+      if (ffs.includes("E-ATX")) return ["case_full", category];
+      if (ffs.includes("ATX")) return ["case_mid", category];
+      if (ffs.some((f: string) => f === "Mini ITX" || f === "Micro PC")) return ["case_mini", category];
+      return [category];
     }
     case "cpu_cooler": {
       const type = s.type;
-      if (type) return `cpu_cooler_${_norm(type)}`;
-      return category;
+      if (type) return [`cpu_cooler_${_norm(type)}`, category];
+      return [category];
     }
     default:
-      return category;
+      return [category];
   }
 }
 
@@ -171,9 +190,11 @@ function getImageKeyForComponent(category: string, comp?: ComponentData | null):
  * Priority: variant image from bucket → category bucket image → Unsplash fallback
  */
 export function getComponentImageUrl(category: string, comp?: ComponentData | null): string | undefined {
-  const variantKey = getImageKeyForComponent(category, comp);
-  return variantImages[variantKey]
-    || variantImages[category]
+  const keys = getImageKeysForComponent(category, comp);
+  for (const key of keys) {
+    if (variantImages[key]) return variantImages[key];
+  }
+  return variantImages[category]
     || categoryFallbacks[category];
 }
 
