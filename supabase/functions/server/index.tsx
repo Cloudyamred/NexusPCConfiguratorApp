@@ -426,4 +426,94 @@ app.post("/make-server-6a3a96ed/calculate", async (c) => {
   }
 });
 
+// ─────────────────────────────────────────────────────────────
+// BUILDS — Save / Load / List user builds
+// ─────────────────────────────────────────────────────────────
+
+/** Generate a short random ID for builds */
+function nanoid(len = 8): string {
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  let id = "";
+  for (let i = 0; i < len; i++) id += chars[Math.floor(Math.random() * chars.length)];
+  return id;
+}
+
+// Save a build
+app.post("/make-server-6a3a96ed/builds", async (c) => {
+  try {
+    const body = await c.req.json();
+    const { nodes, edges, componentMap, groupMeta, name } = body;
+    if (!nodes || !edges) {
+      return c.json({ status: "error", message: "Missing nodes or edges in request body" }, 400);
+    }
+    const id = nanoid(10);
+    const key = `build:${id}`;
+    const payload = {
+      id,
+      name: name || "Untitled Build",
+      nodes,
+      edges,
+      componentMap: componentMap || {},
+      groupMeta: groupMeta || {},
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    await kv.set(key, payload);
+    console.log(`Build saved: ${key}`);
+    return c.json({ status: "ok", data: { id, key } });
+  } catch (error) {
+    console.log("Build save error:", error);
+    return c.json({ status: "error", message: `Build save failed: ${error}` }, 500);
+  }
+});
+
+// Load a build by ID
+app.get("/make-server-6a3a96ed/builds/:id", async (c) => {
+  try {
+    const id = c.req.param("id");
+    const key = `build:${id}`;
+    const data = await kv.get(key);
+    if (!data) {
+      return c.json({ status: "error", message: `Build '${id}' not found.` }, 404);
+    }
+    return c.json({ status: "ok", data });
+  } catch (error) {
+    console.log("Build load error:", error);
+    return c.json({ status: "error", message: `Build load failed: ${error}` }, 500);
+  }
+});
+
+// List all saved builds (lightweight — returns id, name, timestamps only)
+app.get("/make-server-6a3a96ed/builds", async (c) => {
+  try {
+    const all = await kv.getByPrefix("build:");
+    const list = (all || []).map((b: any) => ({
+      id: b.id,
+      name: b.name,
+      createdAt: b.createdAt,
+      updatedAt: b.updatedAt,
+      nodeCount: Array.isArray(b.nodes) ? b.nodes.length : 0,
+    }));
+    // Sort newest first
+    list.sort((a: any, b: any) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+    return c.json({ status: "ok", count: list.length, data: list });
+  } catch (error) {
+    console.log("Builds list error:", error);
+    return c.json({ status: "error", message: `Builds list failed: ${error}` }, 500);
+  }
+});
+
+// Delete a build
+app.delete("/make-server-6a3a96ed/builds/:id", async (c) => {
+  try {
+    const id = c.req.param("id");
+    const key = `build:${id}`;
+    await kv.del(key);
+    return c.json({ status: "ok", message: `Build '${id}' deleted.` });
+  } catch (error) {
+    console.log("Build delete error:", error);
+    return c.json({ status: "error", message: `Build delete failed: ${error}` }, 500);
+  }
+});
+
 Deno.serve(app.fetch);

@@ -4,9 +4,9 @@ import { Dashboard, type NetworkInfo, type BuildResult } from "./Dashboard";
 import { AddPCPopup } from "./AddPCPopup";
 import { CanvasContextMenu } from "./CanvasContextMenu";
 import { useStore, getComponentById } from "./store";
-import { calculateBuild } from "./api";
+import { calculateBuild, saveBuild, loadBuild, listBuilds, deleteBuild } from "./api";
 import { exportBuildPdf } from "./exportPdf";
-import { Maximize2, Keyboard, GripHorizontal, Wifi, ChevronDown, Plus, Undo2, Redo2 } from "lucide-react";
+import { Maximize2, Keyboard, GripHorizontal, Wifi, ChevronDown, Plus, Undo2, Redo2, Save, FolderOpen, Trash2, X as XIcon } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { WelcomeBanner } from "./WelcomeBanner";
 import { TutorialOverlay, TUTORIAL_STORAGE_KEY } from "./TutorialOverlay";
@@ -175,6 +175,13 @@ export function SandboxPage() {
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [buildResults, setBuildResults] = useState<BuildResult[]>([]);
   const [showShortcuts, setShowShortcuts] = useState(false);
+
+  // ── Build persistence (save/load) ──
+  const [saveLoadOpen, setSaveLoadOpen] = useState(false);
+  const [savedBuilds, setSavedBuilds] = useState<any[]>([]);
+  const [saveName, setSaveName] = useState("");
+  const [saveLoading, setSaveLoading] = useState(false);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
 
   // ── Sound effects ──
   const { sfxDrop, sfxZoom, sfxConnect } = useSoundFx();
@@ -1282,6 +1289,105 @@ export function SandboxPage() {
     });
   }, [buildResults, showTutorial, tutorialStep, components, networkInfo]);
 
+  // ── Save build to server ──
+  const handleSaveBuild = useCallback(async () => {
+    setSaveLoading(true);
+    setSaveMessage(null);
+    try {
+      const payload = {
+        nodes: nodesRef.current,
+        edges: edgesRef.current,
+        componentMap: { ...nodeComponentMapRef.current },
+        groupMeta,
+        name: saveName.trim() || "Untitled Build",
+      };
+      const res = await saveBuild(payload);
+      if (res.status === "ok") {
+        setSaveMessage(`Saved! ID: ${res.data.id}`);
+        setSaveName("");
+        // Refresh list
+        const listRes = await listBuilds();
+        if (listRes.status === "ok") setSavedBuilds(listRes.data);
+        // Also persist to localStorage as auto-save
+        try { localStorage.setItem("nexus-pc-autosave", JSON.stringify(payload)); } catch {}
+      } else {
+        setSaveMessage(`Error: ${res.message}`);
+        console.log("Save build error:", res.message);
+      }
+    } catch (err) {
+      setSaveMessage("Save failed — check console.");
+      console.log("Save build exception:", err);
+    }
+    setSaveLoading(false);
+  }, [groupMeta, saveName]);
+
+  // ── Load build from server ──
+  const handleLoadBuild = useCallback(async (buildId: string) => {
+    setSaveLoading(true);
+    setSaveMessage(null);
+    try {
+      const res = await loadBuild(buildId);
+      if (res.status === "ok") {
+        const d = res.data;
+        pushUndo();
+        setNodes(d.nodes || []);
+        setEdges(d.edges || []);
+        nodeComponentMapRef.current = d.componentMap || {};
+        setGroupMeta(d.groupMeta || {});
+        setSaveLoadOpen(false);
+        setSaveMessage(null);
+        triggerCalculation();
+        setTimeout(fitToView, 400);
+      } else {
+        setSaveMessage(`Load failed: ${res.message}`);
+        console.log("Load build error:", res.message);
+      }
+    } catch (err) {
+      setSaveMessage("Load failed — check console.");
+      console.log("Load build exception:", err);
+    }
+    setSaveLoading(false);
+  }, [pushUndo, triggerCalculation, fitToView]);
+
+  // ── Delete build from server ──
+  const handleDeleteBuild = useCallback(async (buildId: string) => {
+    try {
+      await deleteBuild(buildId);
+      setSavedBuilds((prev) => prev.filter((b) => b.id !== buildId));
+    } catch (err) {
+      console.log("Delete build exception:", err);
+    }
+  }, []);
+
+  // ── Fetch builds list when panel opens ──
+  useEffect(() => {
+    if (!saveLoadOpen) return;
+    (async () => {
+      try {
+        const res = await listBuilds();
+        if (res.status === "ok") setSavedBuilds(res.data);
+      } catch (err) {
+        console.log("List builds exception:", err);
+      }
+    })();
+  }, [saveLoadOpen]);
+
+  // ── Auto-save to localStorage every 30s ──
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (nodesRef.current.length === 0) return;
+      try {
+        localStorage.setItem("nexus-pc-autosave", JSON.stringify({
+          nodes: nodesRef.current,
+          edges: edgesRef.current,
+          componentMap: nodeComponentMapRef.current,
+          groupMeta,
+        }));
+      } catch {}
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [groupMeta]);
+
   // ── Group header drag start ──
   const handleGroupDragStart = useCallback((groupNodeIds: string[], e: React.MouseEvent) => {
     e.stopPropagation();
@@ -1731,6 +1837,31 @@ export function SandboxPage() {
           <Maximize2 className="w-3.5 h-3.5" />
         </button>
 
+        {/* Divider */}
+        <div className="w-px h-4" style={{ background: "var(--nx-border)" }} />
+
+        {/* Undo */}
+        <button
+          onClick={handleUndo}
+          disabled={!canUndo}
+          className="px-2 py-1.5 transition-colors hover:bg-white/5 disabled:opacity-25 disabled:pointer-events-none"
+          style={{ color: "var(--nx-text-muted)" }}
+          title="Undo (Ctrl+Z)"
+        >
+          <Undo2 className="w-3.5 h-3.5" />
+        </button>
+
+        {/* Redo */}
+        <button
+          onClick={handleRedo}
+          disabled={!canRedo}
+          className="px-2 py-1.5 transition-colors hover:bg-white/5 disabled:opacity-25 disabled:pointer-events-none"
+          style={{ color: "var(--nx-text-muted)" }}
+          title="Redo (Ctrl+Shift+Z)"
+        >
+          <Redo2 className="w-3.5 h-3.5" />
+        </button>
+
         {/* Divider — desktop only */}
         <div className="hidden md:block w-px h-4" style={{ background: "var(--nx-border)" }} />
 
@@ -1742,6 +1873,19 @@ export function SandboxPage() {
           title="Keyboard Shortcuts (?)"
         >
           <Keyboard className="w-3.5 h-3.5" />
+        </button>
+
+        {/* Divider */}
+        <div className="w-px h-4" style={{ background: "var(--nx-border)" }} />
+
+        {/* Save / Load builds */}
+        <button
+          onClick={() => setSaveLoadOpen((s) => !s)}
+          className="px-2 py-1.5 transition-colors hover:bg-white/5"
+          style={{ color: saveLoadOpen ? "#5eead4" : "var(--nx-text-muted)" }}
+          title="Save / Load Builds"
+        >
+          <Save className="w-3.5 h-3.5" />
         </button>
 
         {/* Divider — desktop only (before + Add Component) */}
@@ -1768,6 +1912,8 @@ export function SandboxPage() {
           <div className="text-[10px] font-bold uppercase tracking-wider mb-2" style={{ color: "var(--nx-accent-bright)" }}>Keyboard Shortcuts</div>
           <div className="space-y-1.5">
             {[
+              ["Ctrl+Z", "Undo"],
+              ["Ctrl+Shift+Z", "Redo"],
               ["F", "Fit to View"],
               ["D", "Toggle Dashboard"],
               ["+ / -", "Zoom In / Out"],
@@ -1783,6 +1929,105 @@ export function SandboxPage() {
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Save / Load panel */}
+      {saveLoadOpen && (
+        <div
+          className="absolute top-14 left-4 z-30 rounded-xl p-3 w-[280px] backdrop-blur-sm"
+          style={{
+            background: "linear-gradient(180deg, #05404f, #022d38)",
+            border: "1px solid var(--nx-border)",
+            boxShadow: "0 8px 30px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)",
+          }}
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between mb-3">
+            <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "var(--nx-accent-bright)" }}>
+              Save / Load Builds
+            </div>
+            <button onClick={() => setSaveLoadOpen(false)} className="text-gray-500 hover:text-white transition-colors">
+              <XIcon className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* Save section */}
+          <div className="flex gap-1.5 mb-3">
+            <input
+              type="text"
+              value={saveName}
+              onChange={(e) => setSaveName(e.target.value)}
+              onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") handleSaveBuild(); }}
+              placeholder="Build name..."
+              className="flex-1 px-2 py-1.5 rounded-lg text-xs outline-none"
+              style={{
+                background: "rgba(0,0,0,0.25)",
+                border: "1px solid var(--nx-border)",
+                color: "var(--nx-text-secondary)",
+              }}
+            />
+            <button
+              onClick={handleSaveBuild}
+              disabled={saveLoading || nodes.length === 0}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-colors hover:brightness-110 disabled:opacity-40"
+              style={{ background: "rgba(0,128,128,0.3)", color: "#5eead4" }}
+            >
+              <Save className="w-3 h-3" />
+              Save
+            </button>
+          </div>
+
+          {/* Status message */}
+          {saveMessage && (
+            <div className="text-[10px] mb-2 px-1" style={{ color: saveMessage.startsWith("Error") || saveMessage.startsWith("Save failed") ? "#f87171" : "#5eead4" }}>
+              {saveMessage}
+            </div>
+          )}
+
+          {/* Saved builds list */}
+          <div className="text-[9px] uppercase tracking-wider mb-1.5 flex items-center gap-1" style={{ color: "var(--nx-text-faint)" }}>
+            <FolderOpen className="w-3 h-3" /> Saved Builds ({savedBuilds.length})
+          </div>
+
+          {savedBuilds.length === 0 ? (
+            <div className="text-[10px] px-1 py-2" style={{ color: "var(--nx-text-faint)" }}>
+              No saved builds yet.
+            </div>
+          ) : (
+            <div className="max-h-[200px] overflow-y-auto space-y-1 pr-0.5" style={{ scrollbarWidth: "thin" }}>
+              {savedBuilds.map((b) => (
+                <div
+                  key={b.id}
+                  className="flex items-center gap-2 px-2 py-1.5 rounded-lg transition-colors group hover:bg-white/5"
+                  style={{ border: "1px solid var(--nx-border)" }}
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs text-white font-medium truncate">{b.name}</div>
+                    <div className="text-[9px]" style={{ color: "var(--nx-text-faint)" }}>
+                      {b.nodeCount} nodes &middot; {new Date(b.createdAt).toLocaleDateString()}
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => handleLoadBuild(b.id)}
+                    disabled={saveLoading}
+                    className="shrink-0 px-2 py-1 rounded text-[9px] font-semibold transition-colors hover:brightness-110"
+                    style={{ background: "rgba(0,128,128,0.25)", color: "#5eead4" }}
+                    title="Load this build"
+                  >
+                    Load
+                  </button>
+                  <button
+                    onClick={() => handleDeleteBuild(b.id)}
+                    className="shrink-0 p-1 rounded text-gray-600 hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
+                    title="Delete this build"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

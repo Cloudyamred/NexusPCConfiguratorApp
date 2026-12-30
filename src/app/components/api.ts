@@ -54,3 +54,37 @@ export async function calculateBuild(componentIds: string[]) {
   });
   return res.json();
 }
+
+// ── Build persistence ──
+
+export interface SaveBuildPayload {
+  nodes: any[];
+  edges: any[];
+  componentMap: Record<string, string>;
+  groupMeta: Record<string, any>;
+  name?: string;
+}
+
+export async function saveBuild(payload: SaveBuildPayload) {
+  const res = await fetch(`${API}/builds`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+  });
+  return res.json();
+}
+
+export async function loadBuild(id: string) {
+  const res = await fetch(`${API}/builds/${id}`, { method: "GET", headers });
+  return res.json();
+}
+
+export async function listBuilds() {
+  const res = await fetch(`${API}/builds`, { method: "GET", headers });
+  return res.json();
+}
+
+export async function deleteBuild(id: string) {
+  const res = await fetch(`${API}/builds/${id}`, { method: "DELETE", headers });
+  return res.json();
+}
