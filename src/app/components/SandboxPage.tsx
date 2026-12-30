@@ -45,6 +45,9 @@ export function SandboxPage() {
   const selectedIdsRef = useRef<Set<string>>(selectedIds);
   selectedIdsRef.current = selectedIds;
 
+  // ── Mobile tap-to-connect ──
+  const [pendingConnection, setPendingConnection] = useState<{ nodeId: string; portId: string; side: "left" | "right" } | null>(null);
+
   // ── Tidy layout animation state ──
   const [layoutAnimating, setLayoutAnimating] = useState(false);
   const [layoutOrderMap, setLayoutOrderMap] = useState<Record<string, number>>({});
@@ -375,6 +378,7 @@ export function SandboxPage() {
     sfxZoom,
     sfxDrop,
     handlePortMouseUp: stableHandlePortMouseUp,
+    onCanvasTap: useCallback(() => setPendingConnection(null), []),
   });
 
   // Keep refs in sync with gesture state
@@ -613,6 +617,63 @@ export function SandboxPage() {
     e.preventDefault();
     setContextMenu({ x: e.clientX, y: e.clientY });
   }, []);
+
+  // ── Mobile tap-to-connect handler ──
+  const handlePortTap = useCallback((nodeId: string, portId: string, side: "left" | "right") => {
+    if (!pendingConnection) {
+      // First tap → set as source
+      setPendingConnection({ nodeId, portId, side });
+      return;
+    }
+
+    if (pendingConnection.nodeId === nodeId) {
+      // Tapped same node → cancel
+      setPendingConnection(null);
+      return;
+    }
+
+    // Second tap on different node → attempt connection
+    const srcPortId = pendingConnection.portId;
+    const tgtPortId = portId;
+
+    if (!arePortsCompatible(srcPortId, tgtPortId)) {
+      // Incompatible → cancel
+      setPendingConnection(null);
+      return;
+    }
+
+    const currentEdges = edgesRef.current;
+    if (isPortOccupied(pendingConnection.nodeId, srcPortId, currentEdges) ||
+        isPortOccupied(nodeId, tgtPortId, currentEdges)) {
+      setPendingConnection(null);
+      return;
+    }
+
+    const duplicate = currentEdges.some(
+      (e) =>
+        (e.sourceNodeId === pendingConnection.nodeId && e.targetNodeId === nodeId) ||
+        (e.sourceNodeId === nodeId && e.targetNodeId === pendingConnection.nodeId)
+    );
+    if (duplicate) {
+      setPendingConnection(null);
+      return;
+    }
+
+    // Create edge!
+    pushUndo();
+    const newEdge: EdgeState = {
+      id: `e-${pendingConnection.nodeId}-${nodeId}-${Date.now()}`,
+      sourceNodeId: pendingConnection.nodeId,
+      sourcePortId: srcPortId,
+      targetNodeId: nodeId,
+      targetPortId: tgtPortId,
+      compatible: null,
+    };
+    setEdges((prev) => [...prev, newEdge]);
+    sfxConnect();
+    triggerCalculation();
+    setPendingConnection(null);
+  }, [pendingConnection, pushUndo, sfxConnect, triggerCalculation]);
 
   const handleContextAddNode = useCallback(
     (category: string, subType?: string) => {
@@ -1180,6 +1241,8 @@ export function SandboxPage() {
                 snapGlowPortId={gestureState.snapTarget?.nodeId === node.id ? gestureState.snapTarget.portId : undefined}
                 tutorialHalo={haloInfo?.type}
                 tutorialHaloPortIds={haloInfo?.portIds}
+                pendingConnection={pendingConnection}
+                onPortTap={handlePortTap}
               />
             );
           })}
@@ -1301,6 +1364,29 @@ export function SandboxPage() {
           <span style={{ color: "var(--nx-text-dim)" }} className="text-[10px]">
             Del to remove &middot; Esc to deselect
           </span>
+        </div>
+      )}
+
+      {/* Tap-to-connect hint (mobile) */}
+      {pendingConnection && (
+        <div
+          className="absolute bottom-20 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-4 py-2 rounded-xl text-[12px] font-semibold select-none"
+          style={{
+            background: "rgba(0,195,232,0.18)",
+            border: "1px solid rgba(0,195,232,0.4)",
+            color: "#00c3e8",
+            backdropFilter: "blur(12px)",
+            boxShadow: "0 4px 20px rgba(0,0,0,0.3)",
+          }}
+        >
+          <span className="inline-block w-2.5 h-2.5 rounded-full bg-[#00c3e8] animate-pulse" />
+          Tap a matching port to connect
+          <button
+            className="ml-2 px-2 py-0.5 rounded text-[10px] bg-white/10 hover:bg-white/20 transition-colors"
+            onClick={() => setPendingConnection(null)}
+          >
+            Cancel
+          </button>
         </div>
       )}
 

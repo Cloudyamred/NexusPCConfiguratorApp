@@ -63,7 +63,7 @@ export function isPortOccupied(portNodeId: string, portId: string, edges: EdgeSt
   );
 }
 
-// ── Graph traversal: find all nodes connected to a given node ��─
+// ── Graph traversal: find all nodes connected to a given node ─
 export function findConnectedGroup(startNodeId: string, edges: EdgeState[]): Set<string> {
   const visited = new Set<string>();
   const queue = [startNodeId];
@@ -124,6 +124,8 @@ interface UseCanvasGesturesOptions {
   sfxZoom: (dir: "in" | "out") => void;
   sfxDrop: () => void;
   handlePortMouseUp: (nodeId: string, portId: string, side: "left" | "right") => void;
+  /** Called on a single tap on empty canvas (mobile) — used to cancel pending connections */
+  onCanvasTap?: () => void;
 }
 
 export function useCanvasGestures({
@@ -144,6 +146,7 @@ export function useCanvasGestures({
   sfxZoom,
   sfxDrop,
   handlePortMouseUp,
+  onCanvasTap,
 }: UseCanvasGesturesOptions) {
   const SNAP_RADIUS = 45;
 
@@ -642,6 +645,13 @@ export function useCanvasGestures({
           return;
         }
 
+        // Skip panning if touching a port (tap-to-connect handles this)
+        const portEl = target.closest<HTMLElement>("[data-port-tap]");
+        if (portEl) {
+          touchModeRef.current = "none";
+          return;
+        }
+
         // Otherwise → pan canvas
         touchModeRef.current = "pan";
         panningRef.current = true;
@@ -757,6 +767,18 @@ export function useCanvasGestures({
       }
 
       if (e.touches.length === 0) {
+        // Fire canvas tap only on genuine single taps (not after drags or pans)
+        if (touchModeRef.current === "pan" && e.changedTouches.length === 1) {
+          const touch = e.changedTouches[0];
+          const panDist = Math.sqrt(
+            (touch.clientX - panStartRef.current.x) ** 2 +
+            (touch.clientY - panStartRef.current.y) ** 2
+          );
+          // Single stationary tap on empty canvas → cancel pending connection
+          if (panDist < 10 && onCanvasTap) {
+            onCanvasTap();
+          }
+        }
         touchModeRef.current = "none";
         draggingNodeRef.current = null;
         draggingGroupRef.current = null;
@@ -777,7 +799,7 @@ export function useCanvasGestures({
       el.removeEventListener("touchend", onTouchEnd);
       el.removeEventListener("touchcancel", onTouchEnd);
     };
-  }, [canvasRef, zoomRef, panOffsetRef, nodesRef, setZoom, setPanOffset, setNodes, setContextMenu, setSelectedIds, sfxDrop]);
+  }, [canvasRef, zoomRef, panOffsetRef, nodesRef, setZoom, setPanOffset, setNodes, setContextMenu, setSelectedIds, sfxDrop, onCanvasTap]);
 
   return {
     drawingEdge,

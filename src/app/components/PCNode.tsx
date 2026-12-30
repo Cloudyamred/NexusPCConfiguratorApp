@@ -582,6 +582,10 @@ interface PCNodeProps {
   tutorialHalo?: "card" | "ports";
   /** When tutorialHalo === 'ports', which port IDs should glow */
   tutorialHaloPortIds?: string[];
+  /** Mobile tap-to-connect: the currently pending source port info (null = no pending connection) */
+  pendingConnection?: { nodeId: string; portId: string; side: "left" | "right" } | null;
+  /** Called when a port is tapped on mobile to start or complete a connection */
+  onPortTap?: (nodeId: string, portId: string, side: "left" | "right") => void;
 }
 
 export const NODE_WIDTH = 240;
@@ -627,6 +631,8 @@ export const PCNode = memo(function PCNode({
   snapGlowPortId,
   tutorialHalo,
   tutorialHaloPortIds,
+  pendingConnection,
+  onPortTap,
 }: PCNodeProps) {
   const { id, category, subType, selectedComponentId } = node;
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -1021,56 +1027,63 @@ export const PCNode = memo(function PCNode({
         const isPortHaloed = tutorialHalo === "ports" && tutorialHaloPortIds?.includes(port.id);
         const isConnected = state === "green";
         const isSnapGlow = snapGlowPortId === port.id;
+        const isPendingSrc = pendingConnection?.nodeId === id && pendingConnection?.portId === port.id;
+        const isPendingTgt = !!pendingConnection && pendingConnection.nodeId !== id;
+        const isTapMode = !!pendingConnection;
 
         return (
           <div
             key={port.id}
             className="absolute group/port"
-            style={{ left: -14, top: top - 14, width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            data-port-tap={`${id}:${port.id}:left`}
+            style={{
+              left: isTapMode && isPendingTgt ? -22 : -14,
+              top: (isTapMode && isPendingTgt ? top - 22 : top - 14),
+              width: isTapMode && isPendingTgt ? 44 : 28,
+              height: isTapMode && isPendingTgt ? 44 : 28,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              zIndex: isTapMode ? 30 : undefined,
+            }}
             onMouseDown={(e) => { e.stopPropagation(); onPortMouseDown(id, port.id, "left", e); }}
             onMouseUp={(e) => { e.stopPropagation(); onPortMouseUp(id, port.id, "left"); }}
+            onTouchEnd={(e) => { if (onPortTap) { e.stopPropagation(); e.preventDefault(); onPortTap(id, port.id, "left"); } }}
             {...(i === 0 ? { "data-tutorial": "node-port" } : {})}
           >
             <div
-              className={`w-3 h-3 rounded-full cursor-crosshair border-2 transition-all group-hover/port:scale-125${isPortHaloed ? " nexus-halo-port" : ""}${isSnapGlow ? " nexus-snap-glow" : ""}`}
+              className={`rounded-full cursor-crosshair border-2 transition-all group-hover/port:scale-125${isPortHaloed ? " nexus-halo-port" : ""}${isSnapGlow ? " nexus-snap-glow" : ""}`}
               style={{
-                borderColor: isPortHaloed ? undefined : (isSnapGlow ? "#22c55e" : color),
-                background: isPortHaloed ? "#022d38" : (isSnapGlow ? "#22c55e" : (state === "green" ? color : "#022d38")),
+                width: isPendingSrc ? 20 : isTapMode && isPendingTgt ? 18 : 12,
+                height: isPendingSrc ? 20 : isTapMode && isPendingTgt ? 18 : 12,
+                borderColor: isPendingSrc ? "#00c3e8" : isPortHaloed ? undefined : (isSnapGlow ? "#22c55e" : color),
+                background: isPendingSrc ? "#00c3e8" : isPortHaloed ? "#022d38" : (isSnapGlow ? "#22c55e" : (state === "green" ? color : "#022d38")),
                 borderStyle: !isPortHaloed && (state === "red-dash" || state === "blue-dash") ? "dashed" : "solid",
-                boxShadow: isPortHaloed ? undefined : (isSnapGlow ? "0 0 12px #22c55eaa, 0 0 24px #22c55e55" : (state === "red-pulse" ? `0 0 8px ${color}88` : state === "green" ? `0 0 6px ${color}88` : `0 0 5px ${color}66`)),
-                animation: isPortHaloed ? undefined : (isSnapGlow ? "snapPulse 0.8s ease-in-out infinite" : (state === "red-pulse" ? "portPulse 1.5s ease-in-out infinite" : "none")),
-                transform: isSnapGlow ? "scale(1.6)" : undefined,
+                boxShadow: isPendingSrc ? "0 0 16px #00c3e8aa, 0 0 32px #00c3e855"
+                  : isTapMode && isPendingTgt ? `0 0 12px ${color}aa, 0 0 24px ${color}55`
+                  : isPortHaloed ? undefined : (isSnapGlow ? "0 0 12px #22c55eaa, 0 0 24px #22c55e55" : (state === "red-pulse" ? `0 0 8px ${color}88` : state === "green" ? `0 0 6px ${color}88` : `0 0 5px ${color}66`)),
+                animation: isPendingSrc ? "tapConnectPulse 1s ease-in-out infinite"
+                  : isTapMode && isPendingTgt ? "tapTargetPulse 1.2s ease-in-out infinite"
+                  : isPortHaloed ? undefined : (isSnapGlow ? "snapPulse 0.8s ease-in-out infinite" : (state === "red-pulse" ? "portPulse 1.5s ease-in-out infinite" : "none")),
+                transform: isPendingSrc ? "scale(1.3)" : isSnapGlow ? "scale(1.6)" : undefined,
+                opacity: isTapMode && !isPendingSrc && !isPendingTgt ? 0.3 : 1,
               }}
             />
             <span
               className="absolute top-0.5 text-[9px] font-semibold whitespace-nowrap pointer-events-none transition-opacity"
               style={{
-                color: "#5eead4",
-                opacity: state === "green" ? 0 : 0.85,
+                color: isPendingSrc ? "#00c3e8" : "#5eead4",
+                opacity: isPendingSrc ? 1 : (isTapMode && isPendingTgt ? 1 : (state === "green" ? 0 : 0.85)),
                 right: "100%",
                 marginRight: 6,
               }}
             >
               {portLabel}
             </span>
-            {/* Disconnect button — appears on hover when connected */}
-            {isConnected && onDisconnectPort && (
+            {isConnected && onDisconnectPort && !isTapMode && (
               <button
                 className="absolute opacity-0 group-hover/port:opacity-100 transition-opacity rounded-full flex items-center justify-center"
-                style={{
-                  width: 14, height: 14,
-                  right: -16, top: -2,
-                  background: "rgba(239,68,68,0.85)",
-                  border: "1px solid #022d38",
-                  zIndex: 2,
-                  cursor: "pointer",
-                }}
+                style={{ width: 14, height: 14, right: -16, top: -2, background: "rgba(239,68,68,0.85)", border: "1px solid #022d38", zIndex: 2, cursor: "pointer" }}
                 title="Disconnect"
-                onMouseDown={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                  onDisconnectPort(id, port.id);
-                }}
+                onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); onDisconnectPort(id, port.id); }}
               >
                 <X className="w-2 h-2 text-white" />
               </button>
@@ -1090,55 +1103,62 @@ export const PCNode = memo(function PCNode({
         const isPortHaloed = tutorialHalo === "ports" && tutorialHaloPortIds?.includes(port.id);
         const isConnected = state === "green";
         const isSnapGlow = snapGlowPortId === port.id;
+        const isPendingSrc = pendingConnection?.nodeId === id && pendingConnection?.portId === port.id;
+        const isPendingTgt = !!pendingConnection && pendingConnection.nodeId !== id;
+        const isTapMode = !!pendingConnection;
 
         return (
           <div
             key={port.id}
             className="absolute group/port"
-            style={{ right: -14, top: top - 14, width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            data-port-tap={`${id}:${port.id}:right`}
+            style={{
+              right: isTapMode && isPendingTgt ? -22 : -14,
+              top: (isTapMode && isPendingTgt ? top - 22 : top - 14),
+              width: isTapMode && isPendingTgt ? 44 : 28,
+              height: isTapMode && isPendingTgt ? 44 : 28,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              zIndex: isTapMode ? 30 : undefined,
+            }}
             onMouseDown={(e) => { e.stopPropagation(); onPortMouseDown(id, port.id, "right", e); }}
             onMouseUp={(e) => { e.stopPropagation(); onPortMouseUp(id, port.id, "right"); }}
+            onTouchEnd={(e) => { if (onPortTap) { e.stopPropagation(); e.preventDefault(); onPortTap(id, port.id, "right"); } }}
           >
             <div
-              className={`w-3 h-3 rounded-full cursor-crosshair border-2 transition-all group-hover/port:scale-125${isPortHaloed ? " nexus-halo-port" : ""}${isSnapGlow ? " nexus-snap-glow" : ""}`}
+              className={`rounded-full cursor-crosshair border-2 transition-all group-hover/port:scale-125${isPortHaloed ? " nexus-halo-port" : ""}${isSnapGlow ? " nexus-snap-glow" : ""}`}
               style={{
-                borderColor: isPortHaloed ? undefined : (isSnapGlow ? "#22c55e" : color),
-                background: isPortHaloed ? "#022d38" : (isSnapGlow ? "#22c55e" : (state === "green" ? color : "#022d38")),
+                width: isPendingSrc ? 20 : isTapMode && isPendingTgt ? 18 : 12,
+                height: isPendingSrc ? 20 : isTapMode && isPendingTgt ? 18 : 12,
+                borderColor: isPendingSrc ? "#00c3e8" : isPortHaloed ? undefined : (isSnapGlow ? "#22c55e" : color),
+                background: isPendingSrc ? "#00c3e8" : isPortHaloed ? "#022d38" : (isSnapGlow ? "#22c55e" : (state === "green" ? color : "#022d38")),
                 borderStyle: !isPortHaloed && (state === "red-dash" || state === "blue-dash") ? "dashed" : "solid",
-                boxShadow: isPortHaloed ? undefined : (isSnapGlow ? "0 0 12px #22c55eaa, 0 0 24px #22c55e55" : (state === "red-pulse" ? `0 0 8px ${color}88` : state === "green" ? `0 0 6px ${color}88` : `0 0 5px ${color}66`)),
-                animation: isPortHaloed ? undefined : (isSnapGlow ? "snapPulse 0.8s ease-in-out infinite" : (state === "red-pulse" ? "portPulse 1.5s ease-in-out infinite" : "none")),
-                transform: isSnapGlow ? "scale(1.6)" : undefined,
+                boxShadow: isPendingSrc ? "0 0 16px #00c3e8aa, 0 0 32px #00c3e855"
+                  : isTapMode && isPendingTgt ? `0 0 12px ${color}aa, 0 0 24px ${color}55`
+                  : isPortHaloed ? undefined : (isSnapGlow ? "0 0 12px #22c55eaa, 0 0 24px #22c55e55" : (state === "red-pulse" ? `0 0 8px ${color}88` : state === "green" ? `0 0 6px ${color}88` : `0 0 5px ${color}66`)),
+                animation: isPendingSrc ? "tapConnectPulse 1s ease-in-out infinite"
+                  : isTapMode && isPendingTgt ? "tapTargetPulse 1.2s ease-in-out infinite"
+                  : isPortHaloed ? undefined : (isSnapGlow ? "snapPulse 0.8s ease-in-out infinite" : (state === "red-pulse" ? "portPulse 1.5s ease-in-out infinite" : "none")),
+                transform: isPendingSrc ? "scale(1.3)" : isSnapGlow ? "scale(1.6)" : undefined,
+                opacity: isTapMode && !isPendingSrc && !isPendingTgt ? 0.3 : 1,
               }}
             />
             <span
               className="absolute top-0.5 text-[9px] font-semibold whitespace-nowrap pointer-events-none transition-opacity"
               style={{
-                color: "#5eead4",
-                opacity: state === "green" ? 0 : 0.85,
+                color: isPendingSrc ? "#00c3e8" : "#5eead4",
+                opacity: isPendingSrc ? 1 : (isTapMode && isPendingTgt ? 1 : (state === "green" ? 0 : 0.85)),
                 left: "100%",
                 marginLeft: 6,
               }}
             >
               {port.label}
             </span>
-            {/* Disconnect button — appears on hover when connected */}
-            {isConnected && onDisconnectPort && (
+            {isConnected && onDisconnectPort && !isTapMode && (
               <button
                 className="absolute opacity-0 group-hover/port:opacity-100 transition-opacity rounded-full flex items-center justify-center"
-                style={{
-                  width: 14, height: 14,
-                  left: -16, top: -2,
-                  background: "rgba(239,68,68,0.85)",
-                  border: "1px solid #022d38",
-                  zIndex: 2,
-                  cursor: "pointer",
-                }}
+                style={{ width: 14, height: 14, left: -16, top: -2, background: "rgba(239,68,68,0.85)", border: "1px solid #022d38", zIndex: 2, cursor: "pointer" }}
                 title="Disconnect"
-                onMouseDown={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                  onDisconnectPort(id, port.id);
-                }}
+                onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); onDisconnectPort(id, port.id); }}
               >
                 <X className="w-2 h-2 text-white" />
               </button>
@@ -1156,6 +1176,14 @@ export const PCNode = memo(function PCNode({
         @keyframes snapPulse {
           0%, 100% { box-shadow: 0 0 4px #22c55e44; }
           50% { box-shadow: 0 0 14px #22c55ebb; }
+        }
+        @keyframes tapConnectPulse {
+          0%, 100% { box-shadow: 0 0 8px #00c3e866; }
+          50% { box-shadow: 0 0 24px #00c3e8cc, 0 0 40px #00c3e844; }
+        }
+        @keyframes tapTargetPulse {
+          0%, 100% { transform: scale(1); }
+          50% { transform: scale(1.15); }
         }
       `}</style>
 
