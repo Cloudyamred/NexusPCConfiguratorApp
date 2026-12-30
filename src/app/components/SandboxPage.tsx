@@ -14,6 +14,7 @@ import { useHistory, type HistorySnapshot } from "./useHistory";
 import { EdgeRenderer } from "./EdgeRenderer";
 import { GroupRenderer, type GroupMeta } from "./GroupRenderer";
 import { CanvasControls } from "./CanvasControls";
+import { MiniMap } from "./MiniMap";
 import {
   useCanvasGestures,
   arePortsCompatible,
@@ -1187,6 +1188,18 @@ export function SandboxPage() {
         onAddFormFactor={handleAddFormFactor}
         onLoadTemplate={handleLoadTemplate}
         tutorialHalo={showTutorial && tutorialStep === 0}
+      />
+
+      {/* Mini-map */}
+      <MiniMap
+        nodes={nodes}
+        edges={edges}
+        groupBounds={groupBounds}
+        groupAnchors={groupAnchors}
+        zoom={zoom}
+        panOffset={panOffset}
+        dashboardOpen={dashboardOpen}
+        onNavigate={(px, py) => { setPanOffset({ x: px, y: py }); }}
       />
 
       {/* Dashboard sidebar */}
